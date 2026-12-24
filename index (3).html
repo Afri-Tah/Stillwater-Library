@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillwater Library</title>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8f0ed;--panel:#f7faf9;--ink:#183a37;--soft:#52706c;--line:#c5d8d2;--accent:#23736b}
+[data-theme=dark]{--bg:#0f2226;--panel:#173036;--ink:#dcebe6;--soft:#96b3ad;--line:#2b4a4f;--accent:#7cc6b8}
+[data-theme=sepia]{--bg:#e9dfca;--panel:#f3ebda;--ink:#43372a;--soft:#75634e;--line:#d3c3a3;--accent:#7a5b2e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Literata,Georgia,serif}
+main,header{max-width:1040px;margin:auto;padding:16px}
+header h1{font-size:clamp(2rem,6vw,3.2rem);font-weight:400;margin:24px 0 0}
+p{margin:.4em 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,input,select{font:inherit;font-size:.9rem;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:6px 14px}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=search]{flex:1;min-width:200px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:0 32px}
+article{display:flex;gap:18px;padding:22px 0;border-bottom:1px solid var(--line)}
+.cover{width:100px;height:150px;flex:none;object-fit:cover;background:var(--line);border-radius:2px 8px 8px 2px}
+h2{font-size:1.1rem;line-height:1.35;margin:0}
+.soft{color:var(--soft);font-size:.88rem}
+div.cover{display:flex;align-items:center;text-align:center;padding:8px;font-size:.8rem;line-height:1.3;background:var(--accent);color:var(--panel);box-shadow:inset 6px 0 #0003}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,360px)}
+dialog input{width:100%;margin:5px 0}
+a{color:var(--accent)}
+.clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.clip.open{display:block}
+#reader{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;flex-direction:column;padding:10px}
+#reader[hidden]{display:none}
+iframe{flex:1;border:0;width:100%}
+#dim,#warm{position:fixed;inset:0;pointer-events:none;z-index:9}
+#dim{background:#000;opacity:0}
+#warm{background:#ff9a2e;mix-blend-mode:multiply;opacity:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Stillwater Library</h1>
+  <p class="soft">Find a book, settle in, and take your time.</p>
+  <div class="row">
+    <select id="theme" aria-label="Theme"><option value="light">Light</option><option value="dark">Dark</option><option value="sepia">Sepia</option></select>
+    <label class="soft">Brightness <input id="bright" type="range" min="40" max="100" value="100"></label>
+    <label class="soft">Warmth <input id="warmth" type="range" min="0" max="40" value="0"></label>
+    <button id="sound" aria-pressed="true">Page sounds</button>
+  </div>
+  <div class="row"><button id="account">Sign in</button><span id="who" class="soft"></span></div>
+  <nav class="row" id="tabs"></nav>
+</header>
+<main>
+  <div id="filters">
+    <form class="row" id="search">
+      <input type="search" id="q" placeholder="Search by title or writer" aria-label="Search">
+      <select id="era" aria-label="Era"><option value="">Any year</option><option value="[2000 TO 2026]">Recent (2000 onward)</option><option value="[1900 TO 1999]">20th century</option><option value="[* TO 1899]">Before 1900</option></select>
+      <button>Search</button>
+    </form>
+    <div class="row" id="genres"><span class="soft">Genres</span></div>
+    <div class="row" id="writers"><span class="soft">Writers</span></div>
+  </div>
+  <p id="status" class="soft" role="status"></p>
+  <div id="list"></div>
+  <div id="end" style="height:40px"></div>
+</main>
+<div id="reader" hidden><div class="row"><button id="close">Close book</button><span id="rtitle"></span></div><iframe id="frame" title="Book reader" allowfullscreen></iframe></div>
+<dialog id="auth"><form id="authform">
+<h2>Your library account</h2>
+<input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+<input id="pass" type="password" placeholder="Password (8 or more characters)" aria-label="Password" minlength="8" autocomplete="current-password" required>
+<p id="msg" class="soft" role="status"></p>
+<div class="row"><button value="in">Sign in</button><button value="up">Create account</button><button type="button" id="forgot">Forgot password</button><button type="button" id="cancel">Close</button></div>
+</form></dialog>
+<div id="dim"></div><div id="warm"></div>
+<script>
+const $=id=>document.getElementById(id);
+const API='https://openlibrary.org';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const shelves=load('shelves',{});
+const prefs=load('prefs',{theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',bright:100,warmth:0,sound:true});
+const CLASSICS=`Pride and Prejudice|Jane Austen|1813|Elizabeth Bennet and Mr Darcy get past first impressions.|English novelist of manners and marriage.
+Jane Eyre|Charlotte Brontë|1847|An orphaned governess fights for love and self-respect.|English novelist and eldest writing Brontë sister.
+Wuthering Heights|Emily Brontë|1847|A fierce love turns to revenge on the Yorkshire moors.|English novelist and poet; this was her only novel.
+Great Expectations|Charles Dickens|1861|A poor boy comes into money and learns what it costs.|Victorian England's most popular novelist.
+Les Misérables|Victor Hugo|1862|A former convict seeks redemption in a harsh France.|French novelist, poet and political voice.|m
+War and Peace|Leo Tolstoy|1869|Russian families live through the Napoleonic wars.|Russian novelist and moral thinker.|m
+Anna Karenina|Leo Tolstoy|1878|A love affair collides with society's rules.|Russian novelist and moral thinker.
+Crime and Punishment|Fyodor Dostoevsky|1866|A student commits murder and cannot escape his conscience.|Russian novelist of guilt and faith.
+Don Quixote|Miguel de Cervantes|1605|A man besotted with chivalry sets out as a knight.|Spanish writer and former soldier.|m
+The Count of Monte Cristo|Alexandre Dumas|1844|A wrongly jailed sailor returns for revenge.|French master of the adventure novel.|m
+Moby Dick|Herman Melville|1851|A captain hunts the white whale that maimed him.|American novelist who had worked as a sailor.
+Frankenstein|Mary Shelley|1818|A scientist abandons the being he creates.|English novelist and pioneer of science fiction.
+Dracula|Bram Stoker|1897|A vampire count travels to England.|Irish writer and theatre manager.
+The Adventures of Sherlock Holmes|Arthur Conan Doyle|1892|Twelve cases for the famous detective.|Scottish writer trained as a doctor.
+Alice's Adventures in Wonderland|Lewis Carroll|1865|A girl falls into a world of cheerful nonsense.|English author and mathematician.
+The Adventures of Tom Sawyer|Mark Twain|1876|A mischievous boy's adventures by the Mississippi.|American humorist and novelist.
+Little Women|Louisa May Alcott|1868|Four sisters grow up during hard times.|American novelist who drew on her own family.
+Treasure Island|Robert Louis Stevenson|1883|A boy, a map and a crew of pirates.|Scottish novelist and travel writer.
+The Time Machine|H. G. Wells|1895|A traveller sees humanity's far future.|English pioneer of science fiction.
+The Picture of Dorian Gray|Oscar Wilde|1890|A portrait ages while its subject stays young.|Irish playwright and wit.
+Gitanjali|Rabindranath Tagore|1912|Lyrical poems of devotion, in the poet's English versions.|Bengali poet and Nobel laureate.
+Meditations|Marcus Aurelius|180|Private notes on living calmly and well.|Roman emperor and Stoic.
+The Odyssey|Homer|-700|A hero's long voyage home from war.|Ancient Greek poet of tradition.
+The Arabian Nights|Traditional|1706|Tales told night after night to postpone a death.|A collection from many storytellers.|m
+The Decline and Fall of the Roman Empire|Edward Gibbon|1776|A sweeping history of Rome's long collapse.|English historian.|m`;
+const TABS={browse:'Browse',reading:'Reading',want:'Want to read',read:'Read'};
+let tab='browse',genre='famous classics',writer='',page=1,busy=false,done=false,run=0;
+
+// Settings
+function apply(){
+  document.documentElement.dataset.theme=prefs.theme;
+  $('theme').value=prefs.theme;$('bright').value=prefs.bright;$('warmth').value=prefs.warmth;
+  $('dim').style.opacity=(100-prefs.bright)/100;
+  $('warm').style.opacity=prefs.warmth/100;
+  $('sound').setAttribute('aria-pressed',prefs.sound);
+  save('prefs',prefs);
+}
+for(const id of ['theme','bright','warmth'])$(id).oninput=e=>{prefs[id]=e.target.value;apply()};
+$('sound').onclick=()=>{prefs.sound=!prefs.sound;apply();rustle()};
+
+// Paper sound, generated in the browser
+let audio,last=0;
+addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()});
+addEventListener('keydown',()=>{audio??=new AudioContext();audio.resume()});
+function rustle(){
+  if(!prefs.sound||!audio||audio.state!=='running')return;
+  const t=audio.currentTime,len=.28,buf=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)**2*(.6+.4*Math.random());
+  const s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+  s.buffer=buf;f.type='bandpass';f.Q.value=.7;
+  f.frequency.setValueAtTime(1200,t);f.frequency.exponentialRampToValueAtTime(4500,t+len);
+  g.gain.value=.12;s.connect(f).connect(g).connect(audio.destination);s.start();
+}
+addEventListener('scroll',()=>{if(Math.abs(scrollY-last)>450){last=scrollY;rustle()}},{passive:true});
+
+// Descriptions, loaded only when a book scrolls into view
+const cache={};
+const get=path=>cache[path]??=fetch(API+path+'.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+const text=v=>(typeof v==='string'?v:v?.value||'').split(/\n-{3,}|\(\[source/i)[0].replace(/\[([^\]]+)\](\([^)]*\)|\[\d+\])/g,'$1').trim();
+const seen=new IntersectionObserver(es=>es.forEach(async e=>{
+  if(!e.isIntersecting)return;
+  seen.unobserve(e.target);
+  const el=e.target,b=el.book;
+  if(b.multi)volumes(b,el);
+  if(b.local)return;
+  const [w,a]=await Promise.all([get(b.key),b.authorKey?get('/authors/'+b.authorKey):{}]);
+  el.querySelector('.about').textContent=text(w.description)||'No description is available for this book yet.';
+  el.querySelector('.bio').textContent='About the writer: '+(text(a.bio)||(a.birth_date?'Born '+a.birth_date+'.':'No biography is available yet.'));
+}),{rootMargin:'300px'});
+
+function card(b){
+  const el=document.createElement('article');el.book=b;
+  el.innerHTML=`${b.cover?`<img class="cover" loading="lazy" alt="" src="https://covers.openlibrary.org/b/id/${b.cover}-M.jpg">`:`<div class="cover">${esc(b.title)}</div>`}
+  <div><h2>${esc(b.title)}</h2><p class="soft">${esc(b.author)}${b.year?', '+(b.year<0?-b.year+' BC':b.year):''}</p>
+  <p class="about clip" tabindex="0">${esc(b.about||'Loading description…')}</p><p class="bio clip soft" tabindex="0">${b.bio?'About the writer: '+esc(b.bio):''}</p>
+  <div class="row"><button class="go">Read free</button>
+  <select aria-label="Shelf"><option value="">Add to shelf</option>${Object.entries(TABS).slice(1).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="vol">Find volumes</button></div><div class="vols row"></div></div>`;
+  el.querySelectorAll('.clip').forEach(p=>{p.onclick=()=>p.classList.toggle('open');p.onkeydown=e=>{if(e.key==='Enter')p.click()}});
+  const sel=el.querySelector('select');sel.value=shelves[b.key]?.shelf||'';
+  sel.onchange=()=>{sel.value?shelves[b.key]={...b,shelf:sel.value}:delete shelves[b.key];save('shelves',shelves);push(b.key);drawTabs();if(tab!=='browse')show()};
+  el.querySelector('.go').onclick=e=>open_(b,e.target);
+  el.querySelector('.vol').onclick=()=>volumes(b,el);
+  $('list').append(el);seen.observe(el);
+}
+
+function read(ia,title){
+  $('frame').src='https://archive.org/embed/'+encodeURIComponent(ia);
+  $('rtitle').textContent=title;$('reader').hidden=false;document.body.style.overflow='hidden';
+}
+const plain=s=>s.replace(/[":()\[\]]/g,' ').trim();
+async function open_(b,btn){
+  rustle();
+  if(!b.ia){
+    btn.textContent='Opening…';
+    try{
+      const q=`title:"${plain(b.title)}" ${b.author==='Traditional'?'':`author:"${b.author}"`} ebook_access:public`;
+      const r=await (await fetch(API+'/search.json?'+new URLSearchParams({q,limit:1,fields:'ia,editions,editions.ia'}))).json();
+      b.ia=r.docs[0]?.editions?.docs?.[0]?.ia?.[0]||r.docs[0]?.ia?.[0];
+    }catch{}
+    btn.textContent='Read free';
+  }
+  if(b.ia)return read(b.ia,b.title);
+  btn.outerHTML=`<a target="_blank" rel="noopener" href="https://www.gutenberg.org/ebooks/search/?query=${encodeURIComponent(b.title)}">Find it on Project Gutenberg</a>`;
+}
+async function volumes(b,el){
+  const box=el.querySelector('.vols'),btn=el.querySelector('.vol');
+  btn.hidden=true;box.textContent='Looking for volumes…';
+  const who=b.author==='Traditional'?'':` AND creator:(${plain(b.author).split(' ').pop()})`;
+  const u=new URLSearchParams({q:`title:("${plain(b.title)}")${who} AND mediatype:texts AND language:(eng OR English) AND -collection:(inlibrary OR printdisabled)`,rows:200,output:'json'});
+  for(const f of ['identifier','title','volume'])u.append('fl[]',f);
+  u.append('sort[]','downloads desc');
+  try{
+    const {response}=await (await fetch('https://archive.org/advancedsearch.php?'+u)).json();
+    const found={},roman={i:1,v:5,x:10};
+    const num=v=>/^\d+$/.test(v)?+v:[...v.toLowerCase()].reduce((t,c,i,a)=>t+(roman[c]<roman[a[i+1]]?-roman[c]:roman[c]),0);
+    for(const d of response.docs){
+      const m=String(d.title).match(/\bv(?:ol(?:ume)?)?\.?\s*(\d{1,2}|[ivx]+)\b/i);
+      const v=m?m[1]:String(d.volume||'').match(/^\d{1,2}$/)?.[0];
+      if(v)found[num(v)]??=d.identifier;
+    }
+    const nums=Object.keys(found).map(Number).filter(n=>n>0).sort((x,y)=>x-y);
+    box.textContent=nums.length>1?`${nums.length} volumes found:`:'No separate volumes found.';
+    if(nums.length>1)for(const n of nums){const k=document.createElement('button');k.textContent='Vol. '+n;k.onclick=()=>read(found[n],b.title+', volume '+n);box.append(k)}
+  }catch{box.textContent='Volumes could not be loaded.';btn.hidden=false}
+}
+
+// Accounts (paste your Supabase project URL and publishable key)
+const SUPABASE_URL='';
+const SUPABASE_KEY='';
+let db,user;
+const note=t=>$('msg').textContent=t;
+const fail=e=>{if(e)$('status').textContent='Your shelf change was not synced. Please try again.'};
+async function push(key){
+  if(!user)return;
+  const b=shelves[key];
+  const {error}=b?await db.from('shelves').upsert({user_id:user.id,book_key:key,shelf:b.shelf,book:b}):await db.from('shelves').delete().match({user_id:user.id,book_key:key});
+  fail(error);
+}
+async function sync(u){
+  user=u;$('account').textContent=u?'Sign out':'Sign in';$('who').textContent=u?u.email:'';
+  const owner=load('owner',null);
+  if(owner&&owner!==u?.id){for(const k in shelves)delete shelves[k]}
+  if(u){
+    const {data,error}=await db.from('shelves').select('book_key,shelf,book');
+    if(error)return fail(error);
+    const remote=new Set(data.map(r=>r.book_key));
+    const local=owner?[]:Object.keys(shelves).filter(k=>!remote.has(k));
+    if(owner)for(const k in shelves)delete shelves[k];
+    for(const r of data)shelves[r.book_key]={...r.book,shelf:r.shelf};
+    for(const k of local)await push(k);
+  }
+  save('owner',u?.id||null);save('shelves',shelves);drawTabs();show();
+}
+if(SUPABASE_URL&&SUPABASE_KEY){
+  const tag=document.createElement('script');
+  tag.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+  tag.onload=()=>{
+    db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    db.auth.onAuthStateChange((event,session)=>setTimeout(async()=>{
+      if(event==='PASSWORD_RECOVERY'){
+        const password=prompt('Enter a new password (8 or more characters)');
+        if(password){const {error}=await db.auth.updateUser({password});alert(error?error.message:'Password updated.')}
+      }
+      if(event==='INITIAL_SESSION'||session?.user?.id!==user?.id)sync(session?.user);
+    }));
+  };
+  document.head.append(tag);
+}
+const offline='Accounts will work after you connect Supabase. See the README.';
+$('account').onclick=async()=>{if(user)return db.auth.signOut();note('');$('auth').showModal()};
+$('cancel').onclick=()=>$('auth').close();
+$('authform').onsubmit=async e=>{
+  e.preventDefault();
+  if(!db)return note(offline);
+  const login={email:$('email').value,password:$('pass').value},up=e.submitter?.value==='up';
+  note('Please wait…');
+  const {data,error}=up?await db.auth.signUp({...login,options:{emailRedirectTo:location.href.split('#')[0]}}):await db.auth.signInWithPassword(login);
+  if(error)return note(error.message);
+  if(!data.session)return note('Check your email to confirm your account.');
+  $('auth').close();
+};
+$('forgot').onclick=async()=>{
+  if(!db)return note(offline);
+  if(!$('email').reportValidity())return;
+  const {error}=await db.auth.resetPasswordForEmail($('email').value,{redirectTo:location.href.split('#')[0]});
+  note(error?error.message:'Check your email for a reset link.');
+};
+
+$('close').onclick=()=>{$('reader').hidden=true;$('frame').src='about:blank';document.body.style.overflow=''};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('close').click()});
+
+async function more(){
+  if(tab!=='browse'||busy||done)return;
+  if(genre==='famous classics'&&!writer&&!$('q').value){
+    const era=$('era').value.match(/\d+/g);
+    CLASSICS.split('\n').map(l=>l.split('|')).forEach(([title,author,year,about,bio,multi])=>{
+      if($('era').value){const lo=$('era').value.startsWith('[*')?-9999:+era[0],hi=+era[era.length-1];if(+year<lo||+year>hi)return}
+      card({key:'classic:'+title,title,author,year:+year,about,bio,multi:!!multi,local:true,free:true});
+    });
+    done=true;$('status').textContent=$('list').children.length?'':'No classics from that period.';return;
+  }
+  busy=true;const id=run;$('status').textContent='Fetching books…';
+  const clean=s=>s.replace(/[":()\[\]]/g,' ').trim();
+  const q=[clean($('q').value),genre&&`subject:"${genre}"`,writer&&`author:"${writer}"`,'ebook_access:public',$('era').value&&'first_publish_year:'+$('era').value].filter(Boolean).join(' ');
+  try{
+    const r=await fetch(API+'/search.json?'+new URLSearchParams({q,page,limit:12,fields:'key,title,author_name,author_key,first_publish_year,cover_i,ia,ebook_access,editions,editions.ia,editions.ebook_access'}));
+    if(!r.ok)throw 0;
+    const {docs}=await r.json();
+    if(id!==run)return;
+    for(const x of docs){
+      const ed=x.editions?.docs?.[0],ia=ed?.ia?.[0]||x.ia?.[0];
+      if(ia)card({key:x.key,title:x.title,author:x.author_name?.[0]||'Unknown writer',authorKey:x.author_key?.[0],year:x.first_publish_year,cover:x.cover_i,ia,free:!!ia&&(ed?.ebook_access||x.ebook_access)==='public'});
+    }
+    page++;done=docs.length<12;
+    $('status').textContent=$('list').children.length?'':'No books matched. Try another genre or writer.';
+  }catch{
+    if(id!==run)return;
+    done=true;$('status').textContent='Could not reach Open Library. Check your connection and press Search to try again.';
+  }
+  busy=false;watch.unobserve($('end'));watch.observe($('end'));
+}
+const watch=new IntersectionObserver(e=>{if(e[0].isIntersecting)more()},{rootMargin:'600px'});
+
+function show(){
+  run++;page=1;busy=false;done=false;$('list').innerHTML='';$('status').textContent='';
+  $('filters').hidden=tab!=='browse';
+  if(tab==='browse')return more();
+  const books=Object.values(shelves).filter(b=>b.shelf===tab);
+  books.forEach(card);
+  if(!books.length)$('status').textContent='This shelf is empty. Go to Browse and add a book.';
+}
+function drawTabs(){
+  $('tabs').innerHTML='';
+  for(const [k,v] of Object.entries(TABS)){
+    const btn=document.createElement('button');
+    btn.textContent=k==='browse'?v:`${v} (${Object.values(shelves).filter(b=>b.shelf===k).length})`;
+    btn.setAttribute('aria-pressed',k===tab);
+    btn.onclick=()=>{tab=k;drawTabs();show()};
+    $('tabs').append(btn);
+  }
+}
+function chips(id,items,current,pick){
+  for(const name of items){
+    const btn=document.createElement('button');btn.textContent=name;
+    btn.setAttribute('aria-pressed',name.toLowerCase()===current);
+    btn.onclick=()=>{
+      const on=btn.getAttribute('aria-pressed')!=='true';
+      $(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',false));
+      btn.setAttribute('aria-pressed',on);pick(on?name:'');show();
+    };
+    $(id).append(btn);
+  }
+}
+chips('genres',['Famous classics','Fiction','Romance','Mystery','Fantasy','Science fiction','Poetry','History','Philosophy','Biography','Children'],genre,v=>genre=v.toLowerCase());
+chips('writers',['Jane Austen','Rabindranath Tagore','Charles Dickens','Leo Tolstoy','Mark Twain','Virginia Woolf','Arthur Conan Doyle'],writer,v=>{writer=v;if(v){genre='';$('genres').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',false))}});
+$('search').onsubmit=e=>{e.preventDefault();if($('q').value){genre=writer='';document.querySelectorAll('#genres button,#writers button').forEach(x=>x.setAttribute('aria-pressed',false))}show()};
+$('era').onchange=show;
+apply();drawTabs();watch.observe($('end'));
+</script>
+</body>
+</html>
