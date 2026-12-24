@@ -34,12 +34,41 @@ a{color:var(--accent)}
 #reader{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;flex-direction:column;padding:10px}
 #reader[hidden]{display:none}
 iframe{flex:1;border:0;width:100%}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none}
+.leaf{background:#fff;overflow:hidden}
+.leaf img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#pager{justify-content:center;margin:6px 0 0}
+#pager[hidden],iframe[hidden],#stage[hidden]{display:none}
 #dim,#warm{position:fixed;inset:0;pointer-events:none;z-index:9}
 #dim{background:#000;opacity:0}
 #warm{background:#ff9a2e;mix-blend-mode:multiply;opacity:0}
+header{background:url(pinecones.svg);border-radius:0 0 18px 18px;color:#fff}
+header .soft{color:#fff}
+header>h1,header>p{text-shadow:0 1px 4px #000a}
+header .row{background:var(--panel);color:var(--ink);border-radius:20px;padding:6px 10px;width:fit-content;max-width:100%}
+header .row .soft{color:var(--soft)}
+#gate{min-height:100vh;display:grid;place-items:center;padding:16px;background:url(pattern.jpg) center/600px}
+#gate form{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;width:min(100%,380px);box-shadow:0 12px 40px #0005}
+#gate h1{margin:0;font-weight:600;font-size:1.6rem}
+#gate label{display:block;margin-top:10px;font-size:.9rem}
+#gate input{display:block;width:100%;border-radius:10px;padding:9px 12px}
+#gate .main{width:100%;margin-top:16px;background:var(--accent);color:var(--panel);border-color:var(--accent)}
+#gate button:disabled{opacity:.6;cursor:wait}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div id="gate"><form id="authform">
+<h1>Stillwater Library</h1>
+<p class="soft" id="lead">Sign in to continue.</p>
+<label id="emailrow">Email<input id="email" type="email" autocomplete="email" required></label>
+<label id="passrow">Password<input id="pass" type="password" minlength="8" autocomplete="current-password" required></label>
+<label id="showrow"><span><input id="showpass" type="checkbox" style="display:inline;width:auto"> Show password</span></label>
+<p id="msg" class="soft" role="status">Loading…</p>
+<button class="main" id="submit" disabled>Sign in</button>
+<div class="row"><button type="button" id="switch">Create account</button><button type="button" id="forgot">Forgot password</button></div>
+</form></div>
+<div id="app" hidden>
 <header>
   <h1>Stillwater Library</h1>
   <p class="soft">Find a book, settle in, and take your time.</p>
@@ -47,7 +76,7 @@ iframe{flex:1;border:0;width:100%}
     <select id="theme" aria-label="Theme"><option value="light">Light</option><option value="dark">Dark</option><option value="sepia">Sepia</option></select>
     <label class="soft">Brightness <input id="bright" type="range" min="40" max="100" value="100"></label>
     <label class="soft">Warmth <input id="warmth" type="range" min="0" max="40" value="0"></label>
-    <button id="sound" aria-pressed="true">Page sounds</button>
+    <button id="sound" aria-pressed="true">Sounds</button>
   </div>
   <div class="row"><button id="account">Sign in</button><span id="who" class="soft"></span></div>
   <nav class="row" id="tabs"></nav>
@@ -66,15 +95,10 @@ iframe{flex:1;border:0;width:100%}
   <div id="list"></div>
   <div id="end" style="height:40px"></div>
 </main>
-<div id="reader" hidden><div class="row"><button id="close">Close book</button><span id="rtitle"></span></div><iframe id="frame" title="Book reader" allowfullscreen></iframe></div>
-<dialog id="auth"><form id="authform">
-<h2>Your library account</h2>
-<input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
-<input id="pass" type="password" placeholder="Password (8 or more characters)" aria-label="Password" minlength="8" autocomplete="current-password" required>
-<p id="msg" class="soft" role="status"></p>
-<div class="row"><button value="in">Sign in</button><button value="up">Create account</button><button type="button" id="forgot">Forgot password</button><button type="button" id="cancel">Close</button></div>
-</form></dialog>
+<div id="reader" hidden><div class="row"><button id="close">Close book</button><span id="rtitle"></span></div><div id="stage"></div><iframe id="frame" title="Book reader" allowfullscreen hidden></iframe><div class="row" id="pager"><button id="prev">Previous</button><span id="pageno" class="soft" role="status"></span><button id="next">Next</button></div></div>
+</div>
 <div id="dim"></div><div id="warm"></div>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js" integrity="sha384-L4eWrYFdqQ+LoGA0MMuqLqzV13x7SKkQaqacy4MED8e815dS37tTKlO/6xBEUpZW" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
 const API='https://openlibrary.org';
@@ -121,10 +145,10 @@ function apply(){
   save('prefs',prefs);
 }
 for(const id of ['theme','bright','warmth'])$(id).oninput=e=>{prefs[id]=e.target.value;apply()};
-$('sound').onclick=()=>{prefs.sound=!prefs.sound;apply();rustle()};
+$('sound').onclick=()=>{prefs.sound=!prefs.sound;apply()};
 
 // Paper sound, generated in the browser
-let audio,last=0;
+let audio;
 addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()});
 addEventListener('keydown',()=>{audio??=new AudioContext();audio.resume()});
 function rustle(){
@@ -136,7 +160,16 @@ function rustle(){
   f.frequency.setValueAtTime(1200,t);f.frequency.exponentialRampToValueAtTime(4500,t+len);
   g.gain.value=.12;s.connect(f).connect(g).connect(audio.destination);s.start();
 }
-addEventListener('scroll',()=>{if(Math.abs(scrollY-last)>450){last=scrollY;rustle()}},{passive:true});
+
+// Soft tap on controls
+function tap(){
+  if(!prefs.sound||!audio||audio.state!=='running')return;
+  const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();
+  o.frequency.setValueAtTime(900,t);o.frequency.exponentialRampToValueAtTime(300,t+.05);
+  g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);
+  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.07);
+}
+addEventListener('click',e=>{if(e.target.closest('button,select,a,input[type=checkbox]'))tap()});
 
 // Descriptions, loaded only when a book scrolls into view
 const cache={};
@@ -168,23 +201,68 @@ function card(b){
   $('list').append(el);seen.observe(el);
 }
 
-function read(ia,title){
-  $('frame').src='https://archive.org/embed/'+encodeURIComponent(ia);
-  $('rtitle').textContent=title;$('reader').hidden=false;document.body.style.overflow='hidden';
+// Reader: page images from the Internet Archive, turned by finger or mouse
+let flip,turn=0;
+function clearReader(){
+  turn++;flip?.destroy();flip=null;$('stage').innerHTML='';$('frame').src='about:blank';
 }
+async function read(ia,title,language){
+  clearReader();const id=turn;
+  $('rtitle').textContent=title;$('reader').hidden=false;document.body.style.overflow='hidden';
+  $('frame').hidden=true;$('stage').hidden=$('pager').hidden=false;$('pageno').textContent='Opening…';
+  const src=(n,w)=>`https://archive.org/download/${encodeURIComponent(ia)}/page/n${n}_w${w}.jpg`;
+  try{
+    const {metadata}=await (await fetch('https://archive.org/metadata/'+encodeURIComponent(ia))).json();
+    const total=+metadata.imagecount;
+    if(!total||!window.St)throw 0;
+    const first=new Image();first.src=src(0,800);await first.decode();
+    if(id!==turn)return;
+    const lang=[].concat(metadata.language||[]).join(', ');
+    if(language!=='eng'&&lang&&!/^en/i.test(lang))$('rtitle').textContent=`${title} (original language: ${lang}; no free English copy found)`;
+    const box=$('stage').getBoundingClientRect(),ratio=first.naturalWidth/first.naturalHeight;
+    let h=box.height,w=h*ratio;
+    const wide=box.width>=w*2;
+    if(!wide&&w>box.width){w=box.width;h=w/ratio}
+    w=Math.floor(w);h=Math.floor(h);
+    const book=document.createElement('div');book.style.width=(wide?w*2:w)+'px';$('stage').append(book);
+    const leaves=Array.from({length:total},()=>{const d=document.createElement('div');d.className='leaf';d.append(new Image());return d});
+    const fill=at=>{for(let n=Math.max(0,at-2);n<Math.min(total,at+5);n++){const i=leaves[n].firstChild;if(!i.getAttribute('src')){i.alt='Page '+(n+1);i.src=src(n,800)}}};
+    const show_=at=>{fill(at);$('pageno').textContent=`Page ${at+1} of ${total}`};
+    flip=new St.PageFlip(book,{width:w,height:h,size:'fixed',usePortrait:true,showCover:true,mobileScrollSupport:false,maxShadowOpacity:.5,flippingTime:700,swipeDistance:20});
+    fill(0);flip.loadFromHTML(leaves);show_(0);
+    flip.on('flip',e=>show_(e.data));
+    flip.on('changeState',e=>{if(e.data==='flipping')rustle()});
+  }catch{
+    if(id!==turn)return;
+    // Some items have no page images, so fall back to the Archive's own viewer
+    $('stage').hidden=$('pager').hidden=true;$('frame').hidden=false;
+    $('frame').src='https://archive.org/embed/'+encodeURIComponent(ia);
+  }
+}
+$('prev').onclick=()=>flip?.flipPrev();
+$('next').onclick=()=>flip?.flipNext();
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')flip?.flipPrev();if(e.key==='ArrowRight')flip?.flipNext()});
+
 const plain=s=>s.replace(/[":()\[\]]/g,' ').trim();
+// Look for a free English copy (original or translation)
+async function english(b){
+  const who=b.author==='Traditional'||b.author==='Unknown writer'?'':` AND creator:(${plain(b.author).split(' ').pop()})`;
+  const u=new URLSearchParams({q:`title:("${plain(b.title)}")${who} AND mediatype:texts AND language:(eng OR English) AND -collection:(inlibrary OR printdisabled)`,rows:1,output:'json'});
+  u.append('fl[]','identifier');u.append('sort[]','downloads desc');
+  try{return (await (await fetch('https://archive.org/advancedsearch.php?'+u)).json()).response.docs[0]?.identifier}catch{}
+}
 async function open_(b,btn){
-  rustle();
-  if(!b.ia){
-    btn.textContent='Opening…';
+  btn.textContent='Opening…';
+  const eng=await english(b);
+  if(!eng&&!b.ia){
     try{
       const q=`title:"${plain(b.title)}" ${b.author==='Traditional'?'':`author:"${b.author}"`} ebook_access:public`;
-      const r=await (await fetch(API+'/search.json?'+new URLSearchParams({q,limit:1,fields:'ia,editions,editions.ia'}))).json();
+      const r=await (await fetch(API+'/search.json?'+new URLSearchParams({q,limit:1,lang:'en',fields:'ia,editions,editions.ia'}))).json();
       b.ia=r.docs[0]?.editions?.docs?.[0]?.ia?.[0]||r.docs[0]?.ia?.[0];
     }catch{}
-    btn.textContent='Read free';
   }
-  if(b.ia)return read(b.ia,b.title);
+  btn.textContent='Read free';
+  if(eng||b.ia)return read(eng||b.ia,b.title,eng&&'eng');
   btn.outerHTML=`<a target="_blank" rel="noopener" href="https://www.gutenberg.org/ebooks/search/?query=${encodeURIComponent(b.title)}">Find it on Project Gutenberg</a>`;
 }
 async function volumes(b,el){
@@ -205,7 +283,7 @@ async function volumes(b,el){
     }
     const nums=Object.keys(found).map(Number).filter(n=>n>0).sort((x,y)=>x-y);
     box.textContent=nums.length>1?`${nums.length} volumes found:`:'No separate volumes found.';
-    if(nums.length>1)for(const n of nums){const k=document.createElement('button');k.textContent='Vol. '+n;k.onclick=()=>read(found[n],b.title+', volume '+n);box.append(k)}
+    if(nums.length>1)for(const n of nums){const k=document.createElement('button');k.textContent='Vol. '+n;k.onclick=()=>read(found[n],b.title+', volume '+n,'eng');box.append(k)}
   }catch{box.textContent='Volumes could not be loaded.';btn.hidden=false}
 }
 
@@ -222,7 +300,7 @@ async function push(key){
   fail(error);
 }
 async function sync(u){
-  user=u;$('account').textContent=u?'Sign out':'Sign in';$('who').textContent=u?u.email:'';
+  user=u;$('account').textContent='Sign out';$('who').textContent=u?u.email:'';
   const owner=load('owner',null);
   if(owner&&owner!==u?.id){for(const k in shelves)delete shelves[k]}
   if(u){
@@ -236,42 +314,62 @@ async function sync(u){
   }
   save('owner',u?.id||null);save('shelves',shelves);drawTabs();show();
 }
-if(SUPABASE_URL&&SUPABASE_KEY){
-  const tag=document.createElement('script');
-  tag.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
-  tag.onload=()=>{
-    db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-    db.auth.onAuthStateChange((event,session)=>setTimeout(async()=>{
-      if(event==='PASSWORD_RECOVERY'){
-        const password=prompt('Enter a new password (8 or more characters)');
-        if(password){const {error}=await db.auth.updateUser({password});alert(error?error.message:'Password updated.')}
-      }
-      if(event==='INITIAL_SESSION'||session?.user?.id!==user?.id)sync(session?.user);
-    }));
-  };
-  document.head.append(tag);
+// Login screen: modes are in (sign in), up (create), reset (email a link), new (choose a password)
+let mode='in';
+const MODES={in:['Sign in to continue.','Sign in','Create account'],up:['Create your library account.','Create account','Back to sign in'],reset:['We will email you a reset link.','Send reset link','Back to sign in'],new:['Choose a new password.','Save password','']};
+function setMode(m){
+  mode=m;const [lead,go,other]=MODES[m];
+  $('lead').textContent=lead;$('submit').textContent=go;$('switch').textContent=other;
+  $('switch').hidden=m==='new';$('forgot').hidden=m!=='in';
+  $('emailrow').hidden=m==='new';$('email').disabled=m==='new';
+  $('passrow').hidden=$('showrow').hidden=m==='reset';$('pass').disabled=m==='reset';
+  $('pass').autocomplete=m==='in'?'current-password':'new-password';
+  $('pass').value='';$('pass').type='password';$('showpass').checked=false;note('');
 }
-const offline='Accounts will work after you connect Supabase. See the README.';
-$('account').onclick=async()=>{if(user)return db.auth.signOut();note('');$('auth').showModal()};
-$('cancel').onclick=()=>$('auth').close();
+function gate(open){
+  $('gate').hidden=!open;$('app').hidden=open;
+  if(open)$('close').click();
+}
+$('switch').onclick=()=>setMode(mode==='in'?'up':'in');
+$('forgot').onclick=()=>setMode('reset');
+$('showpass').onchange=e=>$('pass').type=e.target.checked?'text':'password';
+$('account').onclick=()=>db.auth.signOut();
 $('authform').onsubmit=async e=>{
   e.preventDefault();
-  if(!db)return note(offline);
-  const login={email:$('email').value,password:$('pass').value},up=e.submitter?.value==='up';
-  note('Please wait…');
-  const {data,error}=up?await db.auth.signUp({...login,options:{emailRedirectTo:location.href.split('#')[0]}}):await db.auth.signInWithPassword(login);
-  if(error)return note(error.message);
-  if(!data.session)return note('Check your email to confirm your account.');
-  $('auth').close();
+  const email=$('email').value.trim(),password=$('pass').value,back=location.href.split('#')[0];
+  $('submit').disabled=true;note('Please wait…');
+  try{
+    const {data,error}=
+      mode==='in'?await db.auth.signInWithPassword({email,password}):
+      mode==='up'?await db.auth.signUp({email,password,options:{emailRedirectTo:back}}):
+      mode==='reset'?await db.auth.resetPasswordForEmail(email,{redirectTo:back}):
+      await db.auth.updateUser({password});
+    if(error)note(error.message);
+    else if(mode==='reset')note('If that email has an account, a reset link is on its way.');
+    else if(mode==='up'&&!data.session){setMode('in');note('Check your email to confirm your account.')}
+    else if(mode==='new'){setMode('in');gate(false)}
+    else $('pass').value='';
+  }catch{note('Could not connect. Check your internet and try again.')}
+  $('submit').disabled=false;
 };
-$('forgot').onclick=async()=>{
-  if(!db)return note(offline);
-  if(!$('email').reportValidity())return;
-  const {error}=await db.auth.resetPasswordForEmail($('email').value,{redirectTo:location.href.split('#')[0]});
-  note(error?error.message:'Check your email for a reset link.');
+const tag=document.createElement('script');
+tag.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+tag.integrity='sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o';tag.crossOrigin='anonymous';
+tag.onerror=()=>note('Sign-in could not load. Check your internet and refresh.');
+tag.onload=()=>{
+  db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  db.auth.onAuthStateChange((event,session)=>setTimeout(async()=>{
+    if(event==='PASSWORD_RECOVERY'){setMode('new');gate(true);$('submit').disabled=false;return}
+    if(mode!=='new'){
+      gate(!session);$('submit').disabled=false;
+      if($('msg').textContent==='Loading…')note('');
+    }
+    if(event==='INITIAL_SESSION'||session?.user?.id!==user?.id)sync(session?.user);
+  }));
 };
+document.head.append(tag);
 
-$('close').onclick=()=>{$('reader').hidden=true;$('frame').src='about:blank';document.body.style.overflow=''};
+$('close').onclick=()=>{$('reader').hidden=true;clearReader();document.body.style.overflow=''};
 addEventListener('keydown',e=>{if(e.key==='Escape')$('close').click()});
 
 async function more(){
@@ -288,7 +386,7 @@ async function more(){
   const clean=s=>s.replace(/[":()\[\]]/g,' ').trim();
   const q=[clean($('q').value),genre&&`subject:"${genre}"`,writer&&`author:"${writer}"`,'ebook_access:public',$('era').value&&'first_publish_year:'+$('era').value].filter(Boolean).join(' ');
   try{
-    const r=await fetch(API+'/search.json?'+new URLSearchParams({q,page,limit:12,fields:'key,title,author_name,author_key,first_publish_year,cover_i,ia,ebook_access,editions,editions.ia,editions.ebook_access'}));
+    const r=await fetch(API+'/search.json?'+new URLSearchParams({q,page,limit:12,lang:'en',fields:'key,title,author_name,author_key,first_publish_year,cover_i,ia,ebook_access,editions,editions.ia,editions.ebook_access'}));
     if(!r.ok)throw 0;
     const {docs}=await r.json();
     if(id!==run)return;
