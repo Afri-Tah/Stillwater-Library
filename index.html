@@ -999,8 +999,8 @@ addEventListener('keydown',e=>{
 });
 
 // ---------- Library layout ----------
-{const {home:a,browse:c,...rest}=TABS;for(const k in TABS)delete TABS[k];Object.assign(TABS,{home:a,browse:c,free:'Read in the app'},rest)}
-Object.assign(BN,{'Read in the app':'অ্যাপেই পড়ুন','Reading now':'এখন পড়ছেন','Popular writers':'জনপ্রিয় লেখক','Recently finished':'সম্প্রতি শেষ করা','Your reading':'আপনার পড়া','From your highlights':'আপনার হাইলাইট','Back':'ফিরে যান','Summary':'সারসংক্ষেপ','Related books':'সম্পর্কিত বই','My review':'আমার রিভিউ'});
+{const {home:a,browse:c,...rest}=TABS;for(const k in TABS)delete TABS[k];Object.assign(TABS,{home:a,browse:c,free:'Read in the app',stories:'Manga & Stories'},rest)}
+Object.assign(BN,{'Read in the app':'অ্যাপেই পড়ুন','Manga & Stories':'মাঙ্গা ও গল্প','Reading now':'এখন পড়ছেন','Popular writers':'জনপ্রিয় লেখক','Recently finished':'সম্প্রতি শেষ করা','Your reading':'আপনার পড়া','From your highlights':'আপনার হাইলাইট','Back':'ফিরে যান','Summary':'সারসংক্ষেপ','Related books':'সম্পর্কিত বই','My review':'আমার রিভিউ'});
 const side=h('aside'),content=h('div'),topbar=h('div');side.id='side';content.id='content';topbar.id='topbar';
 const header=$('app').querySelector('header'),main=$('app').querySelector('main');
 side.append(header.querySelector('h1'),header.querySelector('p'),$('tabs'));
@@ -1072,6 +1072,25 @@ function freePage(){
   $('panel').append(section('Read in the app',h('p','soft','The full text of each book is stored in Stillwater.'),grid));
 }
 
+// ---------- Manga and stories: official sites, clearly named ----------
+const STORIES=[
+  ['Manga Million','Shueisha','Manga Million','https://mangamillion.shueisha.co.jp/','manga','Official manga from Shueisha, free until the end of December 2027.','Free'],
+  ['Pepper&Carrot','David Revoy','Pepper&Carrot','https://www.peppercarrot.com/','manga','A colourful open-licensed webcomic about a young witch and her cat.','Free'],
+  ['MANGA Plus','Shueisha','MANGA Plus','https://mangaplus.shueisha.co.jp/','manga','Official new manga chapters. Many chapters are free and some cost money.','Partly free'],
+  ['WEBTOON','Many creators','WEBTOON','https://www.webtoons.com/','manga','Popular webcomics. Many episodes are free and some cost money.','Partly free'],
+  ['The Wandering Inn','pirateaba','The Wandering Inn','https://wanderinginn.com/','story','A very popular fantasy web serial. New chapters reach supporters first.','Free'],
+  ['Worm','Wildbow','the author\'s site','https://parahumans.wordpress.com/','story','A hit superhero web serial.','Free'],
+  ['Mother of Learning','nobody103','Royal Road','https://www.royalroad.com/fiction/21220/mother-of-learning','story','A student mage is caught in a time loop.','Free'],
+  ['Wattpad','Many writers','Wattpad','https://www.wattpad.com/stories','story','Stories by new writers. Many are free and some cost money.','Partly free']
+].map(([title,author,site,url,genre,about,cost])=>({key:'site:'+title,title,author,site,url,genre,about,cost,noLookup:true,local:true}));
+function storiesPage(){
+  for(const [heading,kind] of [['Manga and comics','manga'],['Web stories','story']]){
+    const grid=h('div','grid');
+    for(const b of STORIES.filter(x=>x.genre===kind)){const box=h('div','box');box.append(tile(b),h('p','soft',`<span class="tag">${b.cost}</span> From ${esc(b.site)}. ${esc(b.about)}`));grid.append(box)}
+    $('panel').append(section(heading,grid));
+  }
+}
+
 // ---------- Book page ----------
 let viewing=null,cameFrom='home';
 function openBook(b){
@@ -1086,9 +1105,10 @@ function bookPage(){
   const summary=h('p','',esc(b.about||'Loading description…'));
   info.append(h('h3','','Summary'),summary);
   const row=h('div','row'),vols=h('div','vols row');
-  const read_=button('Read free',()=>b.file?(current=b,read('file:'+b.file,b.title)):open_(b,read_));
+  const read_=b.site?Object.assign(h('a','tag',esc('Read on '+b.site)),{href:b.url,target:'_blank',rel:'noopener'}):button('Read free',()=>b.file?(current=b,read('file:'+b.file,b.title)):open_(b,read_));
   row.append(read_);
-  if(!b.file){const vol=button('Find volumes',()=>volumes(b,info));vol.className='vol';row.append(vol)}
+  if(b.site)info.append(h('p','soft',esc(b.cost+'. Opens the official site of '+b.site+' in a new tab.')));
+  if(!b.file&&!b.site){const vol=button('Find volumes',()=>volumes(b,info));vol.className='vol';row.append(vol)}
   const sel=h('select');sel.setAttribute('aria-label','Shelf');
   sel.innerHTML='<option value="">Add to shelf</option>'+Object.entries(SHELVES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
   sel.value=shelves[b.key]?.shelf||'';
@@ -1112,12 +1132,13 @@ async function fillBook(b,summary,into,aside){
   const json=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
   const wiki=t=>json('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(t));
   const stays=()=>viewing===b&&into.isConnected;
-  const known=BOOKS.concat(FREE).filter(x=>x.key!==b.key&&(x.author===b.author||x.genre===b.genre)).slice(0,5);
+  const known=BOOKS.concat(FREE,STORIES).filter(x=>x.key!==b.key&&(x.author===b.author||x.genre===b.genre)).slice(0,5);
   const addRelated=x=>{
     const r=h('button','plain related');r.type='button';r.append(cover(x),h('span','',`<strong>${esc(x.title)}</strong><br><span class="soft">${esc(x.author)}</span>`));
     r.onclick=()=>openBook(x);aside.append(r);
   };
   known.forEach(addRelated);
+  if(b.site)return;
   if(!b.about&&!b.local&&b.key.startsWith('/'))get(b.key).then(w=>summary.textContent=text(w.description)||'No description is available for this book yet.');
   else if(!b.about)summary.textContent='No description is available for this book yet.';
   const add=(title,html)=>{const s=section(title);s.insertAdjacentHTML('beforeend','<p>'+html+'</p>');into.append(s)};
@@ -1207,6 +1228,7 @@ home=function(){
   for(const b of Object.values(shelves).filter(b=>b.shelf==='reading'&&!progressOf(b.key)))now.append(tile(b));
   mainCol.append(section('Reading now',now.children.length?now:h('p','soft','Open a book and your place will be saved here.')));
   mainCol.append(section('Read in the app',strip(FREE),button('See all',()=>{tab='free';drawTabs();show()})));
+  mainCol.append(section('Manga & Stories',strip(STORIES),button('See all',()=>{tab='stories';drawTabs();show()})));
   const writers=h('div','writers');
   for(const name of ['Jane Austen','Rabindranath Tagore','Charles Dickens','Leo Tolstoy','Mark Twain','Virginia Woolf','Arthur Conan Doyle']){
     const w=button('',()=>byWriter(name));w.append(h('span','',name));face(name,w);writers.append(w);
@@ -1235,9 +1257,9 @@ home=function(){
 };
 const showOld=show;
 show=function(){
-  if(tab==='book'||tab==='free'){
+  if(tab==='book'||tab==='free'||tab==='stories'){
     run++;busy=false;done=true;$('panel').innerHTML='';$('list').innerHTML='';$('status').textContent='';$('filters').hidden=true;
-    return tab==='book'?bookPage():freePage();
+    return {book:bookPage,free:freePage,stories:storiesPage}[tab]();
   }
   return showOld();
 };
