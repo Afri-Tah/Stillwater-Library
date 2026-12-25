@@ -353,7 +353,7 @@ async function open_(b,btn){
   }
   btn.textContent='Read free';
   if(eng||b.ia)return read(eng||b.ia,b.title,eng&&'eng');
-  btn.outerHTML=`<a target="_blank" rel="noopener" href="https://www.gutenberg.org/ebooks/search/?query=${encodeURIComponent(b.title)}">Find it on Project Gutenberg</a>`;
+  btn.textContent='No free copy found';btn.disabled=true;
 }
 async function volumes(b,el){
   const box=el.querySelector('.vols'),btn=el.querySelector('.vol');
@@ -729,7 +729,7 @@ async function about(b){
   wait.remove();
   const doc=search?.docs?.[0];
   const section=(title,html)=>{add(h('h3','',title));add(h('p','',html))};
-  const source=p=>p.content_urls?.desktop?.page?` <a target="_blank" rel="noopener" href="${esc(p.content_urls.desktop.page)}">Wikipedia</a>`:'';
+  const source=()=>' <span class="soft">(from Wikipedia)</span>';
   if(writerPage?.extract)section('About the author',esc(writerPage.extract)+source(writerPage));
   else if(b.bio)section('About the author',esc(b.bio));
   if(story?.extract&&story.type==='standard')section('Background',esc(story.extract)+source(story));
@@ -833,7 +833,7 @@ read=async function(ia,title,language){
   if(g)data.genres[g]={v:(data.genres[g]?.v||0)+1,ts:Date.now()};
   session={ia,title,language,book:b,page:0,total:1,mode:'scan'};
   drawTools();
-  if(saved?.mode==='text'){clearReader();frameReader(title);return textMode()}
+  if(b.file||saved?.mode==='text'){clearReader();frameReader(title);return textMode()}
   await read0(ia,title,language);
   if(session?.ia!==ia)return;
   if(flip){
@@ -911,6 +911,10 @@ async function textMode(){
   const s=session,body=$('textbody');
   s.mode='text';textview.hidden=false;body.innerHTML='<p>Loading the text…</p>';tools.innerHTML='';
   try{
+    let raw;
+    if(s.book.file){
+      const r=await fetch(s.book.file);if(!r.ok)throw 0;raw=await r.text();
+    }else{
     const meta=await (await fetch('https://archive.org/metadata/'+encodeURIComponent(s.ia))).json();
     const file=meta.files?.find(f=>f.name.endsWith('_djvu.txt'));
     if(!file)throw 0;
@@ -920,7 +924,9 @@ async function textMode(){
       try{res=await fetch(base+path);if(res.ok)break}catch{res=null}
     }
     if(!res?.ok)throw 0;
-    const paras=(await res.text()).split(/\n\s*\n/).map(p=>p.replace(/-\n/g,'').replace(/\s+/g,' ').trim()).filter(Boolean);
+    raw=(await res.text()).replace(/-\n/g,'');
+    }
+    const paras=raw.split(/\n\s*\n/).map(p=>p.replace(/\s+/g,' ').trim()).filter(Boolean);
     if(session!==s)return;
     parts=[[]];let size=0;
     for(const p of paras){if(size>4000){parts.push([]);size=0}parts.at(-1).push(p);size+=p.length}
@@ -928,8 +934,8 @@ async function textMode(){
     textPage(Math.min(data.progress[s.ia]?.textAt||0,parts.length-1));
   }catch{
     if(session!==s)return;
-    body.innerHTML='<p>Text view is not available for this book, so it has to be read as pages.</p>';
-    body.append(button('Back to page view',backToPages));
+    body.innerHTML=s.book.file?'<p>This book could not be loaded. Check that '+esc(s.book.file)+' is uploaded next to index.html.</p>':'<p>Text view is not available for this book, so it has to be read as pages.</p>';
+    if(!s.book.file)body.append(button('Back to page view',backToPages));
   }
 }
 function backToPages(){
@@ -962,7 +968,7 @@ function textTools(){
   choose('Line spacing','leading',[[1.4,'Tight lines'],[1.7,'Normal lines'],[2.1,'Wide lines']]);
   choose('Margins and width','measure',[[520,'Narrow'],[680,'Medium width'],[900,'Wide']]);
   if('speechSynthesis' in window)tools.append(button(speaking?'Stop listening':'Listen',listen));
-  tools.append(button('Page view',backToPages));
+  if(!session.book.file)tools.append(button('Page view',backToPages));
 }
 function listen(){
   speechSynthesis.cancel();
@@ -993,8 +999,8 @@ addEventListener('keydown',e=>{
 });
 
 // ---------- Library layout ----------
-{const {home:a,browse:c,...rest}=TABS;for(const k in TABS)delete TABS[k];Object.assign(TABS,{home:a,browse:c,free:'Free modern reads'},rest)}
-Object.assign(BN,{'Free modern reads':'বিনামূল্যে আধুনিক বই','Reading now':'এখন পড়ছেন','Popular writers':'জনপ্রিয় লেখক','Recently finished':'সম্প্রতি শেষ করা','Your reading':'আপনার পড়া','From your highlights':'আপনার হাইলাইট','Back':'ফিরে যান','Summary':'সারসংক্ষেপ','Related books':'সম্পর্কিত বই','My review':'আমার রিভিউ'});
+{const {home:a,browse:c,...rest}=TABS;for(const k in TABS)delete TABS[k];Object.assign(TABS,{home:a,browse:c,free:'Read in the app'},rest)}
+Object.assign(BN,{'Read in the app':'অ্যাপেই পড়ুন','Reading now':'এখন পড়ছেন','Popular writers':'জনপ্রিয় লেখক','Recently finished':'সম্প্রতি শেষ করা','Your reading':'আপনার পড়া','From your highlights':'আপনার হাইলাইট','Back':'ফিরে যান','Summary':'সারসংক্ষেপ','Related books':'সম্পর্কিত বই','My review':'আমার রিভিউ'});
 const side=h('aside'),content=h('div'),topbar=h('div');side.id='side';content.id='content';topbar.id='topbar';
 const header=$('app').querySelector('header'),main=$('app').querySelector('main');
 side.append(header.querySelector('h1'),header.querySelector('p'),$('tabs'));
@@ -1052,26 +1058,18 @@ card=function(b){
 function strip(books){const s=h('div','strip');books.forEach(b=>s.append(tile(b)));return s}
 const section=(title,...nodes)=>{const s=h('section','box',`<h2>${esc(title)}</h2>`);s.append(...nodes);return s};
 
-// ---------- Free modern books, linked to where their makers publish them ----------
+// ---------- Books whose full text is stored with the app ----------
 const FREE=[
-  ['Little Brother','Cory Doctorow',2008,'https://www.gutenberg.org/ebooks/30142','New York Times bestseller about teenagers and surveillance. Creative Commons.'],
-  ['Down and Out in the Magic Kingdom','Cory Doctorow',2003,'https://craphound.com/down/','His first novel, released under a Creative Commons licence.'],
-  ['Blindsight','Peter Watts',2006,'https://www.rifters.com/blindsight/BS_main.htm','Hard science fiction about first contact. Creative Commons.'],
-  ['Accelerando','Charles Stross',2005,'https://www.antipope.org/charlie/blog-static/fiction/online-fiction-by-charles-stro.html','A family living through runaway technology. Free on the author\'s site.'],
-  ['The Wandering Inn','pirateaba',2016,'https://wanderinginn.com/','Very popular fantasy web serial. Free online; supporters can read new chapters early.'],
-  ['Worm','Wildbow',2011,'https://parahumans.wordpress.com/','A hit superhero web serial, free on the author\'s site.'],
-  ['Mother of Learning','nobody103',2011,'https://www.royalroad.com/fiction/21220/mother-of-learning','Time-loop fantasy, free on Royal Road.'],
-  ['Pepper&Carrot','David Revoy',2014,'https://www.peppercarrot.com/','A free, open-licensed fantasy webcomic.',true],
-  ['Manga Million','Shueisha',2026,'https://mangamillion.shueisha.co.jp/','Official free manga, about 400 titles, until the end of December 2027.',true]
-].map(([title,author,year,url,about,noLookup])=>({key:'free:'+title,title,author,year,url,about,noLookup,local:true,free:true,genre:noLookup?'comics':'modern fiction'}));
-const PARTLY=[['MANGA Plus','https://mangaplus.shueisha.co.jp/'],['WEBTOON','https://www.webtoons.com/'],['Wattpad','https://www.wattpad.com/stories']];
+  ['Little Brother','Cory Doctorow',2008,'little-brother.txt','modern fiction','A New York Times bestseller about teenagers and surveillance. Creative Commons BY-NC-SA.'],
+  ['Eastern Standard Tribe','Cory Doctorow',2004,'eastern-standard-tribe.txt','modern fiction','A novel about loyalty and life lived online. Creative Commons BY-NC-ND.'],
+  ['The Metamorphosis','Franz Kafka',1915,'metamorphosis.txt','fiction','A salesman wakes to find himself turned into an insect. Translation © David Wyllie.'],
+  ['The Trial','Franz Kafka',1925,'the-trial.txt','fiction','A man is arrested without being told why. Translation © David Wyllie.']
+].map(([title,author,year,file,genre,about])=>({key:(title==='The Metamorphosis'?'classic:':'free:')+title,title,author,year,file,genre,about,local:true,free:true}));
+for(const b of FREE){const old=BOOKS.find(x=>x.title===b.title);old?Object.assign(old,b):BOOKS.push(b)}
 function freePage(){
   const grid=h('div','grid');
   for(const b of FREE){const box=h('div','box');box.append(tile(b),h('p','soft',b.year+' · '+esc(b.about)));grid.append(box)}
-  const more=h('div','row');
-  for(const [name,url] of PARTLY)more.append(Object.assign(h('a','tag',name),{href:url,target:'_blank',rel:'noopener'}));
-  $('panel').append(section('Free modern reads',h('p','soft','Each one opens on the site where its author or publisher shares it.'),grid),
-    section('Partly free platforms',h('p','soft','These have many free chapters, but some cost money.'),more));
+  $('panel').append(section('Read in the app',h('p','soft','The full text of each book is stored in Stillwater.'),grid));
 }
 
 // ---------- Book page ----------
@@ -1088,12 +1086,9 @@ function bookPage(){
   const summary=h('p','',esc(b.about||'Loading description…'));
   info.append(h('h3','','Summary'),summary);
   const row=h('div','row'),vols=h('div','vols row');
-  if(b.url){
-    const a=Object.assign(h('a','tag','Read free'),{href:b.url,target:'_blank',rel:'noopener'});row.append(a);
-  }else{
-    const read_=button('Read free',()=>open_(b,read_));
-    const vol=button('Find volumes',()=>volumes(b,info));vol.className='vol';row.append(read_,vol);
-  }
+  const read_=button('Read free',()=>b.file?(current=b,read('file:'+b.file,b.title)):open_(b,read_));
+  row.append(read_);
+  if(!b.file){const vol=button('Find volumes',()=>volumes(b,info));vol.className='vol';row.append(vol)}
   const sel=h('select');sel.setAttribute('aria-label','Shelf');
   sel.innerHTML='<option value="">Add to shelf</option>'+Object.entries(SHELVES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
   sel.value=shelves[b.key]?.shelf||'';
@@ -1111,7 +1106,7 @@ function bookPage(){
   page_.append(button('Back',()=>{tab=cameFrom;drawTabs();show()}),top,review);
   wrap.append(page_,aside);$('panel').append(wrap);
   fillBook(b,summary,page_,aside);
-  if(b.multi&&!b.url)volumes(b,info);
+  if(b.multi&&!b.file)volumes(b,info);
 }
 async function fillBook(b,summary,into,aside){
   const json=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -1126,7 +1121,7 @@ async function fillBook(b,summary,into,aside){
   if(!b.about&&!b.local&&b.key.startsWith('/'))get(b.key).then(w=>summary.textContent=text(w.description)||'No description is available for this book yet.');
   else if(!b.about)summary.textContent='No description is available for this book yet.';
   const add=(title,html)=>{const s=section(title);s.insertAdjacentHTML('beforeend','<p>'+html+'</p>');into.append(s)};
-  const source=p=>p.content_urls?.desktop?.page?` <a target="_blank" rel="noopener" href="${esc(p.content_urls.desktop.page)}">Wikipedia</a>`:'';
+  const source=()=>' <span class="soft">(from Wikipedia)</span>';
   const person=!['Traditional','Unknown writer','Shueisha'].includes(b.author);
   const [search,story,writerPage]=await Promise.all([
     json(API+'/search.json?'+new URLSearchParams({title:b.title,...(person?{author:b.author}:{}),limit:1,fields:'edition_count,language,first_publish_year'})),
@@ -1211,7 +1206,7 @@ home=function(){
   for(const [ia,p] of recent)now.append(tile(p.book,()=>{current=p.book;read(ia,p.title,p.language)}));
   for(const b of Object.values(shelves).filter(b=>b.shelf==='reading'&&!progressOf(b.key)))now.append(tile(b));
   mainCol.append(section('Reading now',now.children.length?now:h('p','soft','Open a book and your place will be saved here.')));
-  mainCol.append(section('Free modern reads',strip(FREE.slice(0,7)),button('See all',()=>{tab='free';drawTabs();show()})));
+  mainCol.append(section('Read in the app',strip(FREE),button('See all',()=>{tab='free';drawTabs();show()})));
   const writers=h('div','writers');
   for(const name of ['Jane Austen','Rabindranath Tagore','Charles Dickens','Leo Tolstoy','Mark Twain','Virginia Woolf','Arthur Conan Doyle']){
     const w=button('',()=>byWriter(name));w.append(h('span','',name));face(name,w);writers.append(w);
