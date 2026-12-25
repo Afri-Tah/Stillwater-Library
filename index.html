@@ -58,6 +58,33 @@ iframe{flex:1;border:0;width:100%}
 #gate input{display:block;width:100%;border-radius:10px;padding:9px 12px}
 #gate .main{width:100%;margin-top:16px;background:var(--accent);color:var(--panel);border-color:var(--accent)}
 #gate button:disabled{opacity:.6;cursor:wait}
+/* Home, journal, dashboard, reader tools */
+#panel:empty{display:none}
+.box{background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+#app .box h2,#app .box p,#app .box h3{text-shadow:none}
+.box h3{font-size:1rem;margin:12px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.grid .box{margin:0}
+.big{font-size:1.8rem;line-height:1.2}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.months{display:flex;gap:6px;align-items:flex-end;height:110px}
+.months div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:.7rem}
+.months i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0}
+textarea{font:inherit;font-size:.9rem;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;min-height:70px}
+dialog.wide{width:min(94vw,640px);max-height:86vh;overflow:auto}
+dialog.wide label{display:block;margin-top:8px;font-size:.9rem}
+.picked{margin:18px 0 0}
+#list>.picked,#list>.wide{grid-column:1/-1}
+#tools{justify-content:center;margin:4px 0}
+#tools[hidden],#textview[hidden],#zoomview[hidden]{display:none}
+#textview{flex:1;min-height:0;overflow:auto;background:var(--panel);border-radius:12px;padding:16px}
+#textbody{margin:auto;max-width:var(--measure,680px);font-size:var(--size,18px);line-height:var(--leading,1.7)}
+#textbody p.speaking{outline:2px solid var(--accent);border-radius:4px}
+mark{background:#ffd966;color:#222}
+#zoomview{flex:1;min-height:0;overflow:auto;text-align:center}
+#zoomview img{max-width:none}
+#reader .row select,#reader .row button{padding:4px 11px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -95,6 +122,7 @@ iframe{flex:1;border:0;width:100%}
     <div class="row" id="genres"><span class="soft">Genres</span></div>
     <div class="row" id="writers"><span class="soft">Writers</span></div>
   </div>
+  <div id="panel"></div>
   <p id="status" class="soft" role="status"></p>
   <div id="list"></div>
   <div id="end" style="height:40px"></div>
@@ -136,8 +164,9 @@ Meditations|Marcus Aurelius|180|Private notes on living calmly and well.|Roman e
 The Odyssey|Homer|-700|A hero's long voyage home from war.|Ancient Greek poet of tradition.
 The Arabian Nights|Traditional|1706|Tales told night after night to postpone a death.|A collection from many storytellers.|m
 The Decline and Fall of the Roman Empire|Edward Gibbon|1776|A sweeping history of Rome's long collapse.|English historian.|m`;
-const TABS={browse:'Browse',reading:'Reading',want:'Want to read',read:'Read'};
-let tab='browse',genre='famous classics',writer='',page=1,busy=false,done=false,run=0;
+const SHELVES={reading:'Reading',want:'Want to read',read:'Read'};
+const TABS={home:'Home',browse:'Browse',...SHELVES,journal:'Journal',stats:'Dashboard'};
+let tab='home',genre='famous classics',writer='',page=1,busy=false,done=false,run=0;
 
 // Settings
 function apply(){
@@ -196,10 +225,10 @@ function card(b){
   <div><h2>${esc(b.title)}</h2><p class="soft">${esc(b.author)}${b.year?', '+(b.year<0?-b.year+' BC':b.year):''}</p>
   <p class="about clip" tabindex="0">${esc(b.about||'Loading description…')}</p><p class="bio clip soft" tabindex="0">${b.bio?'About the writer: '+esc(b.bio):''}</p>
   <div class="row"><button class="go">Read free</button>
-  <select aria-label="Shelf"><option value="">Add to shelf</option>${Object.entries(TABS).slice(1).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="vol">Find volumes</button></div><div class="vols row"></div></div>`;
+  <select aria-label="Shelf"><option value="">Add to shelf</option>${Object.entries(SHELVES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="vol">Find volumes</button></div><div class="vols row"></div></div>`;
   el.querySelectorAll('.clip').forEach(p=>{p.onclick=()=>p.classList.toggle('open');p.onkeydown=e=>{if(e.key==='Enter')p.click()}});
   const sel=el.querySelector('select');sel.value=shelves[b.key]?.shelf||'';
-  sel.onchange=()=>{sel.value?shelves[b.key]={...b,shelf:sel.value}:delete shelves[b.key];save('shelves',shelves);push(b.key);drawTabs();if(tab!=='browse')show()};
+  sel.onchange=()=>{sel.value?shelves[b.key]={...b,shelf:sel.value}:delete shelves[b.key];save('shelves',shelves);push(b.key);drawTabs();if(tab in SHELVES)show()};
   el.querySelector('.go').onclick=e=>open_(b,e.target);
   el.querySelector('.vol').onclick=()=>volumes(b,el);
   $('list').append(el);seen.observe(el);
@@ -245,7 +274,7 @@ async function read(ia,title,language){
 }
 $('prev').onclick=()=>flip?.flipPrev();
 $('next').onclick=()=>flip?.flipNext();
-addEventListener('keydown',e=>{if(e.key==='ArrowLeft')flip?.flipPrev();if(e.key==='ArrowRight')flip?.flipNext()});
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft')flip?.flipPrev();if(e.key==='ArrowRight')flip?.flipNext()});
 
 const plain=s=>s.replace(/[":()\[\]]/g,' ').trim();
 // Look for a free English copy (original or translation)
@@ -306,14 +335,18 @@ async function push(key){
 async function sync(u){
   user=u;$('account').textContent='Sign out';$('who').textContent=u?u.email:'';
   const owner=load('owner',null);
-  if(owner&&owner!==u?.id){for(const k in shelves)delete shelves[k]}
+  if(owner&&owner!==u?.id){for(const k in shelves)delete shelves[k];data=EMPTY();save('reading',data);$('close').click()}
   if(u){
-    const {data,error}=await db.from('shelves').select('book_key,shelf,book');
+    let {data:rows,error}=await db.from('shelves').select('book_key,shelf,book');
     if(error)return fail(error);
-    const remote=new Set(data.map(r=>r.book_key));
+    const mine=rows.find(r=>r.book_key===DATA_KEY);
+    if(mine)merge(mine.book);
+    keep();
+    rows=rows.filter(r=>r.book_key!==DATA_KEY);
+    const remote=new Set(rows.map(r=>r.book_key));
     const local=owner?[]:Object.keys(shelves).filter(k=>!remote.has(k));
     if(owner)for(const k in shelves)delete shelves[k];
-    for(const r of data)shelves[r.book_key]={...r.book,shelf:r.shelf};
+    for(const r of rows)shelves[r.book_key]={...r.book,shelf:r.shelf};
     for(const k of local)await push(k);
   }
   save('owner',u?.id||null);save('shelves',shelves);drawTabs();show();
@@ -382,7 +415,7 @@ async function more(){
     const era=$('era').value.match(/\d+/g);
     CLASSICS.split('\n').map(l=>l.split('|')).forEach(([title,author,year,about,bio,multi])=>{
       if($('era').value){const lo=$('era').value.startsWith('[*')?-9999:+era[0],hi=+era[era.length-1];if(+year<lo||+year>hi)return}
-      card({key:'classic:'+title,title,author,year:+year,about,bio,multi:!!multi,local:true,free:true});
+      card({key:'classic:'+title,title,author,year:+year,about,bio,multi:!!multi,local:true,free:true,genre:BOOKS.find(x=>x.title===title)?.genre});
     });
     done=true;$('status').textContent=$('list').children.length?'':'No classics from that period.';return;
   }
@@ -420,7 +453,7 @@ function drawTabs(){
   $('tabs').innerHTML='';
   for(const [k,v] of Object.entries(TABS)){
     const btn=document.createElement('button');
-    btn.textContent=k==='browse'?v:`${v} (${Object.values(shelves).filter(b=>b.shelf===k).length})`;
+    btn.textContent=!(k in SHELVES)?v:`${v} (${Object.values(shelves).filter(b=>b.shelf===k).length})`;
     btn.setAttribute('aria-pressed',k===tab);
     btn.onclick=()=>{tab=k;drawTabs();show()};
     $('tabs').append(btn);
@@ -442,7 +475,467 @@ chips('genres',['Famous classics','Fiction','Romance','Mystery','Fantasy','Scien
 chips('writers',['Jane Austen','Rabindranath Tagore','Charles Dickens','Leo Tolstoy','Mark Twain','Virginia Woolf','Arthur Conan Doyle'],writer,v=>{writer=v;if(v){genre='';$('genres').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',false))}});
 $('search').onsubmit=e=>{e.preventDefault();if($('q').value){genre=writer='';document.querySelectorAll('#genres button,#writers button').forEach(x=>x.setAttribute('aria-pressed',false))}show()};
 $('era').onchange=show;
-apply();drawTabs();watch.observe($('end'));
+// ---------- Reading data (progress, bookmarks, notes, journal, time, goals) ----------
+const EMPTY=()=>({progress:{},marks:{},notes:{},journal:{},time:{},genres:{},finished:{},goals:{}});
+let data={...EMPTY(),...load('reading',{})},syncTimer;
+const DATA_KEY='__reader';
+function keep(){save('reading',data);clearTimeout(syncTimer);syncTimer=setTimeout(pushData,2500)}
+async function pushData(){
+  clearTimeout(syncTimer);
+  if(!user)return;
+  const {error}=await db.from('shelves').upsert({user_id:user.id,book_key:DATA_KEY,shelf:'_data',book:data});
+  if(error)$('status').textContent='Your reading notes were not synced. They are still saved on this device.';
+}
+// Newest entry wins, key by key, so two devices do not overwrite each other
+function merge(remote){
+  for(const m in data)for(const [k,v] of Object.entries(remote?.[m]||{}))if(!data[m][k]||(v.ts||0)>(data[m][k].ts||0))data[m][k]=v;
+  save('reading',data);
+}
+const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const h=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
+const button=(label,fn)=>{const b=h('button');b.type='button';b.textContent=label;b.onclick=fn;return b};
+
+// ---------- Book lists ----------
+const classic=CLASSICS.split('\n').map(l=>l.split('|')).map(([title,author,year,about,bio,multi])=>({key:'classic:'+title,title,author,year:+year,about,bio,multi:!!multi,local:true,free:true}));
+const MORE=`The Yellow Wallpaper|Charlotte Perkins Gilman|1892|A woman confined to rest begins to see things in the wallpaper.
+The Metamorphosis|Franz Kafka|1915|A salesman wakes to find himself turned into an insect.
+Bartleby, the Scrivener|Herman Melville|1853|A copyist quietly declines to do what he is asked.
+The Art of War|Sun Tzu|-500|Short lessons on strategy.
+The Happy Prince and Other Tales|Oscar Wilde|1888|Gentle and bittersweet fairy tales.
+The Strange Case of Dr Jekyll and Mr Hyde|Robert Louis Stevenson|1886|A respectable doctor and a violent stranger share a secret.
+Walden|Henry David Thoreau|1854|Two years of simple living beside a pond.
+The Secret Garden|Frances Hodgson Burnett|1911|A lonely girl brings a locked garden back to life.
+The Wind in the Willows|Kenneth Grahame|1908|Friendship and river life among animals.
+Anne of Green Gables|L. M. Montgomery|1908|A talkative orphan finds a home.
+As a Man Thinketh|James Allen|1903|A brief essay on how thought shapes character.
+Up from Slavery|Booker T. Washington|1901|An autobiography of education and perseverance.
+The Republic|Plato|-375|A dialogue about justice and the good city.
+Beyond Good and Evil|Friedrich Nietzsche|1886|A challenge to inherited moral ideas.
+The Problems of Philosophy|Bertrand Russell|1912|A clear first introduction to philosophy.
+A Vindication of the Rights of Woman|Mary Wollstonecraft|1792|An early argument for equal education.
+Sultana's Dream|Rokeya Sakhawat Hossain|1905|A Bengali writer imagines a world run by women.
+Mrs Dalloway|Virginia Woolf|1925|One day in London, inside several minds.
+The Origin of Species|Charles Darwin|1859|The case for evolution by natural selection.
+The Chemical History of a Candle|Michael Faraday|1861|Lectures that explain science through a flame.
+Relativity: The Special and General Theory|Albert Einstein|1916|Einstein explains relativity for general readers.
+On the Connexion of the Physical Sciences|Mary Somerville|1834|How the branches of physical science link together.
+The Tale of Genji|Murasaki Shikibu|1008|Court life and love in Heian Japan.
+The Dream of the Red Chamber|Cao Xueqin|1791|The rise and decline of a great Chinese family.`.split('\n').map(l=>l.split('|')).map(([title,author,year,about])=>({key:'classic:'+title,title,author,year:+year,about,bio:'',local:true,free:true}));
+const BOOKS=[...classic,...MORE];
+for(const [g,list] of Object.entries({"Romance": "Pride and Prejudice|Jane Eyre|Wuthering Heights|Anna Karenina", "Fiction": "Great Expectations|Les Misérables|War and Peace|Crime and Punishment|Don Quixote|Moby Dick|The Picture of Dorian Gray|Little Women|The Yellow Wallpaper|The Metamorphosis|Bartleby, the Scrivener|Mrs Dalloway|The Tale of Genji|The Dream of the Red Chamber", "Adventure": "The Count of Monte Cristo|Treasure Island|The Adventures of Tom Sawyer|The Odyssey", "Mystery": "The Adventures of Sherlock Holmes|Dracula|The Strange Case of Dr Jekyll and Mr Hyde", "Science fiction": "Frankenstein|The Time Machine|Sultana's Dream", "Children": "Alice's Adventures in Wonderland|The Happy Prince and Other Tales|The Secret Garden|The Wind in the Willows|Anne of Green Gables", "Poetry": "Gitanjali", "Philosophy": "Meditations|The Republic|Beyond Good and Evil|The Problems of Philosophy|As a Man Thinketh|Walden|The Art of War|A Vindication of the Rights of Woman", "History": "The Decline and Fall of the Roman Empire", "Biography": "Up from Slavery", "Science": "The Origin of Species|The Chemical History of a Candle|Relativity: The Special and General Theory|On the Connexion of the Physical Sciences", "Folklore": "The Arabian Nights"}))for(const t of list.split('|')){const b=BOOKS.find(x=>x.title===t);if(b)b.genre=g}
+const pick_=titles=>titles.split('|').map(t=>BOOKS.find(b=>b.title===t)).filter(Boolean);
+const MOODS={
+  'Something peaceful':'Walden|The Secret Garden|The Wind in the Willows|Anne of Green Gables|Gitanjali|Little Women',
+  'Thought-provoking reads':'Meditations|Crime and Punishment|The Republic|The Metamorphosis|The Picture of Dorian Gray|Beyond Good and Evil',
+  'Short reads':'The Yellow Wallpaper|Bartleby, the Scrivener|The Metamorphosis|The Art of War|As a Man Thinketh|The Strange Case of Dr Jekyll and Mr Hyde',
+  'Mystery and adventure':'The Adventures of Sherlock Holmes|Treasure Island|The Count of Monte Cristo|Dracula|The Time Machine|The Adventures of Tom Sawyer',
+  'Inspirational reading':'Up from Slavery|Jane Eyre|As a Man Thinketh|Meditations|Gitanjali|Sultana\'s Dream',
+  'Something new to explore':''
+};
+const COLLECTIONS={
+  'Classics Everyone Should Explore':'Pride and Prejudice|War and Peace|Crime and Punishment|Don Quixote|Great Expectations|The Odyssey',
+  'Short Books':'The Yellow Wallpaper|Bartleby, the Scrivener|The Art of War|As a Man Thinketh|The Metamorphosis|The Happy Prince and Other Tales',
+  'Women Writers Through History':'The Tale of Genji|A Vindication of the Rights of Woman|Frankenstein|Jane Eyre|Sultana\'s Dream|Mrs Dalloway',
+  'Introduction to Philosophy':'The Problems of Philosophy|The Republic|Meditations|Beyond Good and Evil',
+  'Science for Curious Minds':'The Chemical History of a Candle|The Origin of Species|Relativity: The Special and General Theory|On the Connexion of the Physical Sciences',
+  'Literature Around the World':'Gitanjali|The Tale of Genji|The Dream of the Red Chamber|Don Quixote|The Arabian Nights|Les Misérables'
+};
+const FACTS=['Mary Shelley began Frankenstein during a summer by Lake Geneva in 1816.','Rabindranath Tagore received the Nobel Prize in Literature in 1913.','Jane Austen\'s novels first appeared without her name on them.','Great Expectations was first published in weekly instalments.','Lewis Carroll was the pen name of the mathematician Charles Dodgson.','Mark Twain was the pen name of Samuel Langhorne Clemens.','The Tale of Genji is often described as one of the earliest novels.','Cervantes was held captive in Algiers for about five years.','Charlotte Brontë first published Jane Eyre under the name Currer Bell.','Rokeya Sakhawat Hossain wrote Sultana\'s Dream in English.','Arthur Conan Doyle trained as a doctor before creating Sherlock Holmes.','Marcus Aurelius wrote his Meditations in Greek.','Robert Louis Stevenson\'s Treasure Island grew from a map he drew for his stepson.','Herman Melville went to sea on a whaling ship before writing Moby Dick.'];
+
+// ---------- Bengali / English interface ----------
+const BN={'Continue':'পড়তে থাকুন','Open a book and your place will be saved here.':'একটি বই খুলুন, আপনার জায়গা এখানে জমা থাকবে।','Home':'হোম','Browse':'খুঁজুন','Reading':'পড়ছি','Want to read':'পড়তে চাই','Read':'পড়া শেষ','Journal':'ডায়েরি','Dashboard':'ড্যাশবোর্ড','Find a book, settle in, and take your time.':'একটি বই বেছে নিন, আরাম করে পড়ুন।','Brightness':'উজ্জ্বলতা','Warmth':'উষ্ণতা','Sounds':'শব্দ','Sign out':'সাইন আউট','Light':'হালকা','Dark':'গাঢ়','Sepia':'সেপিয়া','Search':'খুঁজুন','Search by title or writer':'বইয়ের নাম বা লেখক দিয়ে খুঁজুন','Any year':'যেকোনো সাল','Recent (2000 onward)':'সাম্প্রতিক (২০০০ থেকে)','20th century':'বিংশ শতাব্দী','Before 1900':'১৯০০ সালের আগে','Any language':'যেকোনো ভাষা','Genres':'বিভাগ','Writers':'লেখক','Famous classics':'বিখ্যাত ক্লাসিক','Fiction':'কথাসাহিত্য','Romance':'প্রেম','Mystery':'রহস্য','Fantasy':'ফ্যান্টাসি','Science fiction':'বিজ্ঞান কল্পকাহিনি','Poetry':'কবিতা','History':'ইতিহাস','Philosophy':'দর্শন','Biography':'জীবনী','Children':'শিশুতোষ','Read free':'বিনামূল্যে পড়ুন','Add to shelf':'তাকে রাখুন','Find volumes':'খণ্ড খুঁজুন','About this book':'বইটি সম্পর্কে','Write in journal':'ডায়েরিতে লিখুন','Continue reading':'যেখানে থেমেছিলেন','Today\'s discovery':'আজকের আবিষ্কার','Featured book':'আজকের বই','Meet the author':'লেখক পরিচিতি','Literary fact':'সাহিত্যের তথ্য','You might also like':'এটিও ভালো লাগতে পারে','Discover by mood':'মেজাজ অনুযায়ী বই','Something peaceful':'শান্ত কিছু','Thought-provoking reads':'ভাবনার বই','Short reads':'ছোট বই','Mystery and adventure':'রহস্য ও অভিযান','Inspirational reading':'অনুপ্রেরণার বই','Something new to explore':'নতুন কিছু','Collections':'সংকলন','Books completed':'পড়া শেষ হওয়া বই','Currently reading':'এখন পড়ছেন','Reading time':'পড়ার সময়','Favourite genres':'প্রিয় বিভাগ','Monthly reading activity':'মাসিক পড়ার হিসাব','Reading goals':'পড়ার লক্ষ্য','Close book':'বই বন্ধ করুন','Previous':'আগের','Next':'পরের','Bookmark':'বুকমার্ক','Bookmarked':'বুকমার্ক করা','Notes':'নোট','Zoom':'বড় করুন','Text view':'লেখা আকারে','Page view':'পাতা আকারে'};
+let lang=load('lang','en');
+const swap=s=>{const m=s.match(/^(\s*)(.*?)( \(\d+\))?(\s*)$/s);return lang==='bn'&&BN[m[2]]?m[1]+BN[m[2]]+(m[3]||'')+m[4]:s};
+function translate(root){
+  const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  for(let n;n=walk.nextNode();){
+    if(n.parentElement.closest('#textbody,textarea,article h2,.about,.bio'))continue;
+    if(n._out!==n.data)n._en=n.data;
+    n._out=swap(n._en);if(n.data!==n._out)n.data=n._out;
+  }
+  $('q').placeholder=swap('Search by title or writer');
+}
+new MutationObserver(()=>translate($('app'))).observe($('app'),{childList:true,subtree:true,characterData:true});
+const langBtn=button('',()=>{lang=lang==='en'?'bn':'en';save('lang',lang);langBtn.textContent=lang==='en'?'বাংলা':'English';document.documentElement.lang=lang;translate($('app'))});
+langBtn.textContent=lang==='en'?'বাংলা':'English';
+$('sound').after(langBtn);
+
+// Book language filter and Bengali titles
+const bookLang=h('select');bookLang.id='booklang';bookLang.setAttribute('aria-label','Book language');
+bookLang.innerHTML=[['','Any language'],['eng','English'],['ben','বাংলা'],['fre','Français'],['ger','Deutsch'],['spa','Español'],['hin','हिन्दी'],['ara','العربية']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+$('era').after(bookLang);bookLang.onchange=()=>show();
+const BENGALI={'গীতাঞ্জলি':'Gitanjali','রবীন্দ্রনাথ':'Gitanjali','সুলতানার স্বপ্ন':'Sultana\'s Dream','রোকেয়া':'Sultana\'s Dream','ওডিসি':'The Odyssey','আরব্য রজনী':'The Arabian Nights','ডন কিহোতে':'Don Quixote','ড্রাকুলা':'Dracula','ফ্রাঙ্কেনস্টাইন':'Frankenstein','শার্লক হোমস':'The Adventures of Sherlock Holmes','যুদ্ধ ও শান্তি':'War and Peace','আনা কারেনিনা':'Anna Karenina','অপরাধ ও শাস্তি':'Crime and Punishment','ট্রেজার আইল্যান্ড':'Treasure Island','টাইম মেশিন':'The Time Machine','রূপান্তর':'The Metamorphosis'};
+
+// ---------- Cards, shelves, tabs ----------
+const card0=card;
+card=function(b){
+  if(!b.genre&&genre&&genre!=='famous classics'&&tab==='browse')b.genre=genre;
+  card0(b);
+  const el=$('list').lastElementChild,row=el.querySelector('.row'),sel=row.querySelector('select'),change=sel.onchange;
+  sel.onchange=e=>{
+    if(sel.value==='read')data.finished[b.key]={d:day(),ts:Date.now()};
+    else if(data.finished[b.key])data.finished[b.key]={d:'',ts:Date.now()};
+    keep();change(e);
+  };
+  row.append(button('About this book',()=>about(b)),button('Write in journal',()=>journal(b)));
+};
+const show0=show;
+show=function(){
+  $('panel').innerHTML='';
+  if(tab==='home'||tab==='journal'||tab==='stats'){
+    run++;busy=false;done=true;$('list').innerHTML='';$('status').textContent='';$('filters').hidden=true;
+    return {home,journal:journalPage,stats}[tab]();
+  }
+  return show0();
+};
+const more0=more;
+more=async function(){
+  if(tab!=='browse'||busy||done)return;
+  const q=$('q').value.trim(),bengali=Object.entries(BENGALI).filter(([k])=>q&&(k.includes(q)||q.includes(k))).map(([,v])=>v);
+  if(bengali.length){done=true;$('status').textContent='';[...new Set(bengali)].forEach(t=>pick_(t).forEach(b=>card({...b})));return}
+  const code=bookLang.value;
+  if(!code)return more0();
+  busy=true;const id=run;$('status').textContent='Fetching books…';
+  const parts=[plain(q),genre&&genre!=='famous classics'&&`subject:"${genre}"`,writer&&`author:"${writer}"`,'language:'+code,'ebook_access:public',$('era').value&&'first_publish_year:'+$('era').value].filter(Boolean);
+  try{
+    const r=await fetch(API+'/search.json?'+new URLSearchParams({q:parts.join(' '),page,limit:12,fields:'key,title,author_name,author_key,first_publish_year,cover_i,ia'}));
+    if(!r.ok)throw 0;
+    const {docs}=await r.json();
+    if(id!==run)return;
+    for(const x of docs)if(x.ia)card({key:x.key,title:x.title,author:x.author_name?.[0]||'Unknown writer',authorKey:x.author_key?.[0],year:x.first_publish_year,cover:x.cover_i,ia:x.ia[0],lang:code});
+    page++;done=docs.length<12;
+    $('status').textContent=$('list').children.length?'':'No free books found in that language.';
+  }catch{if(id!==run)return;done=true;$('status').textContent='Could not reach Open Library. Check your connection and press Search to try again.'}
+  busy=false;watch.unobserve($('end'));watch.observe($('end'));
+};
+
+// ---------- Home ----------
+function showBooks(title,books){
+  $('list').innerHTML='';
+  const head=h('h2','picked',esc(title));$('list').append(head);
+  books.forEach(b=>card({...b}));
+  head.scrollIntoView({behavior:'smooth'});
+}
+async function discoverNew(){
+  const subjects=['travel','nature','astronomy','folklore','essays','mythology','drama','short stories'],s=subjects[Math.floor(Math.random()*subjects.length)];
+  showBooks('Something new to explore',[]);$('status').textContent='Fetching books…';
+  const id=run;
+  try{
+    const r=await (await fetch(API+'/search.json?'+new URLSearchParams({q:`subject:"${s}" ebook_access:public language:eng`,limit:8,offset:Math.floor(Math.random()*40),fields:'key,title,author_name,author_key,first_publish_year,cover_i,ia'}))).json();
+    if(id!==run||tab!=='home')return;
+    $('status').textContent='';
+    showBooks('Something new to explore: '+s,r.docs.filter(x=>x.ia).map(x=>({key:x.key,title:x.title,author:x.author_name?.[0]||'Unknown writer',authorKey:x.author_key?.[0],year:x.first_publish_year,cover:x.cover_i,ia:x.ia[0],genre:s})));
+  }catch{$('status').textContent='Could not reach Open Library. Please try again.'}
+}
+function home(){
+  const panel=$('panel');
+  const recent=Object.entries(data.progress).filter(([,p])=>p.book).sort((a,b)=>b[1].ts-a[1].ts).slice(0,4);
+  const cont=h('section','box','<h2>Continue reading</h2>');
+  if(!recent.length)cont.append(h('p','soft','Open a book and your place will be saved here.'));
+  for(const [ia,p] of recent){
+    const row=h('div','row');
+    row.append(button('Continue',()=>{current=p.book;read(ia,p.title,p.language)}),h('span','',`${esc(p.title)} <span class="soft">· ${p.mode==='text'?'part':'page'} ${p.page+1} of ${p.total}</span>`));
+    cont.append(row);
+  }
+  const n=Math.floor((new Date(day()+'T00:00:00Z'))/864e5),featured=BOOKS[n%BOOKS.length],author=classic[(n*7)%classic.length],rec=BOOKS[(n*11+5)%BOOKS.length];
+  const daily=h('section','box','<h2>Today\'s discovery</h2>'),grid=h('div','grid');
+  const tile=(label,title,text,b)=>{const t=h('div','box',`<h3>${label}</h3>${title?`<p><strong>${esc(title)}</strong></p>`:''}<p>${esc(text)}</p>`);if(b)t.append(button('About this book',()=>about(b)));grid.append(t)};
+  tile('Featured book',featured.title,featured.author+'. '+featured.about,featured);
+  tile('Meet the author',author.author,author.bio,author);
+  tile('Literary fact','',FACTS[n%FACTS.length]);
+  tile('You might also like',rec.title,rec.author+'. '+rec.about,rec);
+  daily.append(grid);
+  const mood=h('section','box','<h2>Discover by mood</h2>'),mr=h('div','row');
+  for(const [name,titles] of Object.entries(MOODS))mr.append(button(name,()=>titles?showBooks(name,pick_(titles)):discoverNew()));
+  mood.append(mr);
+  const col=h('section','box','<h2>Collections</h2>'),cr=h('div','row');
+  for(const [name,titles] of Object.entries(COLLECTIONS))cr.append(button(name,()=>showBooks(name,pick_(titles))));
+  col.append(cr);
+  panel.append(cont,daily,mood,col);
+}
+
+// ---------- Dialog, book details, journal ----------
+const box=h('dialog','wide');document.body.append(box);
+function open__(title){box.innerHTML='';box.append(h('h2','',esc(title)));box.showModal();const close=button('Close',()=>box.close());const foot=h('div','row');foot.append(close);box.append(foot);return node=>box.insertBefore(node,foot)}
+async function about(b){
+  const add=open__(b.title);box.dataset.key=b.key;
+  add(h('p','soft',esc(b.author)+(b.year?' · first published '+(b.year<0?-b.year+' BC':b.year):'')));
+  if(b.about)add(h('p','',esc(b.about)));
+  const wait=h('p','soft','Looking up more about this book…');add(wait);
+  const still=()=>box.open&&box.dataset.key===b.key;
+  const json=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+  const wiki=t=>json('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(t));
+  const [search,story,writerPage]=await Promise.all([
+    json(API+'/search.json?'+new URLSearchParams({title:b.title,author:b.author==='Traditional'?'':b.author,limit:1,fields:'key,edition_count,language,subject,first_publish_year'})),
+    wiki(b.title),b.author==='Traditional'||b.author==='Unknown writer'?null:wiki(b.author)]);
+  if(!still())return;
+  wait.remove();
+  const doc=search?.docs?.[0];
+  const section=(title,html)=>{add(h('h3','',title));add(h('p','',html))};
+  const source=p=>p.content_urls?.desktop?.page?` <a target="_blank" rel="noopener" href="${esc(p.content_urls.desktop.page)}">Wikipedia</a>`:'';
+  if(writerPage?.extract)section('About the author',esc(writerPage.extract)+source(writerPage));
+  else if(b.bio)section('About the author',esc(b.bio));
+  if(story?.extract&&story.type==='standard')section('Background',esc(story.extract)+source(story));
+  if(doc){
+    const names={eng:'English',ben:'Bengali',fre:'French',ger:'German',spa:'Spanish',ita:'Italian',rus:'Russian',hin:'Hindi',ara:'Arabic',chi:'Chinese',jpn:'Japanese',urd:'Urdu'};
+    const langs=(doc.language||[]).map(c=>names[c]).filter(Boolean);
+    section('Facts',[doc.edition_count&&doc.edition_count+' editions listed on Open Library',doc.first_publish_year&&'Earliest listed year: '+doc.first_publish_year,langs.length&&'Editions in: '+langs.join(', ')].filter(Boolean).join('<br>')||'No extra facts are listed.');
+  }
+  const subject=b.genre||(doc?.subject||[]).find(s=>/fiction|poetry|philosophy|history|romance|adventure|science|detective/i.test(s));
+  const sim=subject?await json(API+'/search.json?'+new URLSearchParams({q:`subject:"${plain(subject)}" ebook_access:public language:eng`,limit:8,fields:'title,author_name'})):null;
+  if(!still())return;
+  const similar=(sim?.docs||[]).filter(x=>x.title!==b.title).slice(0,5);
+  if(similar.length)section('Similar books',similar.map(x=>esc(x.title)+' — '+esc(x.author_name?.[0]||'Unknown writer')).join('<br>'));
+  const related=[...new Set(BOOKS.filter(x=>x.author!==b.author&&Object.values(COLLECTIONS).concat(Object.values(MOODS)).some(l=>l.includes(b.title)&&l.includes(x.title))).map(x=>x.author))].slice(0,5);
+  if(related.length)section('Related authors',related.map(esc).join(', '));
+  if(!doc&&!story&&!writerPage)add(h('p','soft','More details could not be loaded. Check your connection.'));
+}
+const FIELDS=[['learned','What I learned'],['passages','Favourite passages'],['reflection','Personal reflections'],['review','My review']];
+function journal(b){
+  const add=open__(b.title),old=data.journal[b.key]||{},inputs={};
+  for(const [k,label] of FIELDS){const l=h('label','',label),t=h('textarea');t.value=old[k]||'';inputs[k]=t;l.append(t);add(l)}
+  const row=h('div','row'),msg=h('span','soft','');
+  row.append(button('Save',()=>{
+    data.journal[b.key]={title:b.title,author:b.author,book:b,ts:Date.now(),...Object.fromEntries(FIELDS.map(([k])=>[k,inputs[k].value.trim()]))};
+    keep();msg.textContent='Saved.';if(tab==='journal')show();
+  }),msg);add(row);
+}
+function journalPage(){
+  const panel=$('panel');
+  const entries=Object.values(data.journal).filter(e=>FIELDS.some(([k])=>e[k])).sort((a,b)=>b.ts-a.ts);
+  const notes=Object.entries(data.notes).filter(([,n])=>!n.del).sort((a,b)=>b[1].ts-a[1].ts);
+  if(!entries.length&&!notes.length)panel.append(h('section','box','<h2>Journal</h2><p>Nothing here yet. Press “Write in journal” on any book, or add a note while reading.</p>'));
+  for(const e of entries){
+    const s=h('section','box',`<h2>${esc(e.title)}</h2><p class="soft">${esc(e.author)}</p>`+FIELDS.filter(([k])=>e[k]).map(([k,l])=>`<h3>${l}</h3><p style="white-space:pre-wrap">${esc(e[k])}</p>`).join(''));
+    s.append(button('Edit',()=>journal(e.book)));panel.append(s);
+  }
+  if(notes.length){
+    const s=h('section','box','<h2>Highlights and notes</h2>');
+    for(const [id,n] of notes){
+      const item=h('div','',`<h3>${esc(n.title)} <span class="soft">· ${n.mode==='text'?'part':'page'} ${n.page+1}</span></h3>${n.quote?`<p><mark>${esc(n.quote)}</mark></p>`:''}<p style="white-space:pre-wrap">${esc(n.note)}</p>`);
+      item.append(button('Delete',()=>{data.notes[id]={del:true,ts:Date.now()};keep();show()}));s.append(item);
+    }
+    panel.append(s);
+  }
+}
+
+// ---------- Dashboard ----------
+const hours=sec=>sec<3600?Math.round(sec/60)+' min':Math.floor(sec/3600)+' h '+Math.round(sec%3600/60)+' min';
+function stats(){
+  const panel=$('panel'),all=Object.values(shelves),year=day().slice(0,4);
+  const finished=Object.entries(data.finished).filter(([k,f])=>f.d&&shelves[k]?.shelf==='read').map(([,f])=>f.d);
+  const total=Object.values(data.time).reduce((t,x)=>t+x.v,0),today=data.time[day()]?.v||0;
+  const grid=h('div','grid');
+  const tile=(label,value,sub)=>grid.append(h('div','box',`<h3>${label}</h3><p class="big">${value}</p><p class="soft">${sub}</p>`));
+  tile('Books completed',all.filter(b=>b.shelf==='read').length,finished.filter(d=>d.startsWith(year)).length+' finished in '+year);
+  tile('Currently reading',all.filter(b=>b.shelf==='reading').length,'Books opened: '+Object.keys(data.progress).length);
+  tile('Reading time',hours(total),'Today: '+hours(today));
+  const genres=Object.entries(data.genres).sort((a,b)=>b[1].v-a[1].v).slice(0,5),top=genres[0]?.[1].v||1;
+  const fav=h('section','box','<h2>Favourite genres</h2>'+(genres.length?genres.map(([g,x])=>`<p>${esc(g)} <span class="soft">· opened ${x.v} ${x.v===1?'time':'times'}</span></p><div class="bar"><i style="width:${x.v/top*100}%"></i></div>`).join(''):'<p class="soft">Open books from a genre or collection to see this.</p>'));
+  const months=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+i);return d});
+  const mins=months.map(m=>{const p=day(m).slice(0,7);return Math.round(Object.entries(data.time).filter(([k])=>k.startsWith(p)).reduce((t,[,x])=>t+x.v,0)/60)}),max=Math.max(1,...mins);
+  const act=h('section','box','<h2>Monthly reading activity</h2><div class="months">'+months.map((m,i)=>`<div><span>${mins[i]}m</span><i style="height:${mins[i]/max*70}%"></i><span>${m.toLocaleString('en',{month:'short'})}</span></div>`).join('')+'</div>');
+  const goal=h('section','box','<h2>Reading goals</h2>');
+  const goalRow=(key,label,value,unit)=>{
+    const target=data.goals[key]?.v||0,row=h('label','row',label+' '),input=h('input');
+    input.type='number';input.min=0;input.value=target||'';input.style.width='100px';
+    input.onchange=()=>{data.goals[key]={v:Math.max(0,+input.value||0),ts:Date.now()};keep();show()};
+    row.append(input);goal.append(row);
+    if(target)goal.append(h('p','soft',`${value} of ${target} ${unit}`),h('div','bar',`<i style="width:${Math.min(100,value/target*100)}%"></i>`));
+  };
+  goalRow('books','Books this year',finished.filter(d=>d.startsWith(year)).length,'books');
+  goalRow('minutes','Minutes per day',Math.round(today/60),'minutes today');
+  panel.append(grid,fav,act,goal);
+}
+
+// ---------- Reader: resume, bookmarks, notes, zoom, comfortable text view ----------
+let current=null,session=null,speaking=false;
+const tools=h('div','row');tools.id='tools';
+const textview=h('div');textview.id='textview';textview.hidden=true;textview.innerHTML='<div id="textbody"></div>';
+const zoomview=h('div');zoomview.id='zoomview';zoomview.hidden=true;
+$('reader').insertBefore(tools,$('stage'));$('stage').after(textview,zoomview);
+const open0=open_;
+open_=function(b,btn){current=b;return open0(b,btn)};
+const volumes0=volumes;
+volumes=function(b,el){el.querySelector('.vols').addEventListener('click',()=>current=b,true);return volumes0(b,el)};
+const english0=english;
+english=b=>b.lang&&b.lang!=='eng'?Promise.resolve(undefined):english0(b);
+const read0=read,clear0=clearReader;
+clearReader=function(){speechSynthesis?.cancel();speaking=false;clear0();textview.hidden=zoomview.hidden=true};
+function track(at,total,mode){
+  if(!session)return;
+  session.page=at;session.total=total;session.mode=mode;
+  const old=data.progress[session.ia]||{};
+  data.progress[session.ia]={...old,title:session.title,language:session.language,book:session.book,page:at,total,mode,ts:Date.now(),[mode==='text'?'textAt':'scanAt']:at};
+  keep();drawTools();
+}
+read=async function(ia,title,language){
+  const b=current||{key:ia,title,author:'Unknown writer'};
+  const saved=data.progress[ia];
+  const g=b.genre||b.subject;
+  if(g)data.genres[g]={v:(data.genres[g]?.v||0)+1,ts:Date.now()};
+  session={ia,title,language,book:b,page:0,total:1,mode:'scan'};
+  drawTools();
+  if(saved?.mode==='text'){clearReader();frameReader(title);return textMode()}
+  await read0(ia,title,language);
+  if(session?.ia!==ia)return;
+  if(flip){
+    const total=flip.getPageCount();
+    flip.on('flip',e=>track(e.data,total,'scan'));
+    const at=Math.min(saved?.scanAt||0,total-1);
+    if(at){flip.turnToPage(at);goto_(at,total)}
+    track(at,total,'scan');
+  }else if(!$('frame').hidden){
+    data.progress[ia]={...saved,title,language,book:b,page:saved?.page||0,total:saved?.total||1,mode:'scan',ts:Date.now()};keep();
+    drawTools();
+  }
+};
+// Make sure the pages around a jump are loaded and the page number is right
+function goto_(at,total){
+  const imgs=$('stage').querySelectorAll('.leaf img');
+  for(let n=Math.max(0,at-2);n<Math.min(total,at+5);n++){const i=imgs[n];if(i&&!i.getAttribute('src'))i.src=scanUrl(n,800)}
+  $('pageno').textContent=`Page ${at+1} of ${total}`;
+}
+const scanUrl=(n,w)=>`https://archive.org/download/${encodeURIComponent(session.ia)}/page/n${n}_w${w}.jpg`;
+function jump(at){
+  if(session.mode==='text')return textPage(at);
+  if(flip){flip.turnToPage(at);goto_(at,session.total);track(at,session.total,'scan')}
+}
+function frameReader(title){$('rtitle').textContent=title;$('reader').hidden=false;document.body.style.overflow='hidden';$('frame').hidden=true;$('stage').hidden=$('pager').hidden=true}
+function drawTools(){
+  tools.innerHTML='';
+  if(!session)return;
+  if(!$('frame').hidden){tools.append(h('span','soft','This book uses the Internet Archive viewer, so your page cannot be saved.'),button('Add note',noteBox),button('Write in journal',()=>journal(session.book)));return}
+  const marked=data.marks[session.ia+'|'+session.mode+'|'+session.page]?.on;
+  const mb=button(marked?'Bookmarked':'Bookmark',toggleMark);mb.setAttribute('aria-pressed',!!marked);
+  tools.append(mb);
+  const marks=Object.entries(data.marks).filter(([k,m])=>m.on&&k.startsWith(session.ia+'|'+session.mode+'|')).map(([k])=>+k.split('|')[2]).sort((a,b)=>a-b);
+  if(marks.length){
+    const s=h('select');s.setAttribute('aria-label','Go to bookmark');
+    s.innerHTML='<option value="">Bookmarks ('+marks.length+')</option>'+marks.map(n=>`<option value="${n}">${session.mode==='text'?'Part':'Page'} ${n+1}</option>`).join('');
+    s.onchange=()=>s.value!==''&&jump(+s.value);tools.append(s);
+  }
+  tools.append(button('Add note',noteBox));
+  if(session.mode==='scan'){
+    tools.append(button(zoomview.hidden?'Zoom':'Close zoom',zoom),button('Text view',()=>{clearReader();frameReader(session.title);textMode()}));
+  }else textTools();
+}
+function toggleMark(){
+  const k=session.ia+'|'+session.mode+'|'+session.page;
+  data.marks[k]={on:!data.marks[k]?.on,ts:Date.now()};keep();drawTools();
+}
+function noteBox(){
+  const quote=String(getSelection()).trim().slice(0,600),add=open__('Note on '+session.title);
+  const q=h('textarea'),n=h('textarea');q.value=quote;
+  const l1=h('label','','Passage (optional)'),l2=h('label','','Your note');l1.append(q);l2.append(n);add(l1);add(l2);
+  add(button('Save note',()=>{
+    if(!q.value.trim()&&!n.value.trim())return box.close();
+    data.notes[Date.now().toString(36)]={ia:session.ia,title:session.title,mode:session.mode,page:session.page,quote:q.value.trim(),note:n.value.trim(),ts:Date.now()};
+    keep();box.close();if(session.mode==='text')textPage(session.page);
+  }));
+}
+function zoom(){
+  if(zoomview.hidden){
+    zoomview.innerHTML='';const img=new Image();img.alt='Page '+(session.page+1);img.src=scanUrl(session.page,1600);img.style.width='140%';
+    const r=h('input');r.type='range';r.min=80;r.max=260;r.value=140;r.setAttribute('aria-label','Zoom level');r.oninput=()=>img.style.width=r.value+'%';
+    zoomview.append(r,document.createElement('br'),img);
+    zoomview.hidden=false;$('stage').hidden=$('pager').hidden=true;
+  }else{zoomview.hidden=true;$('stage').hidden=$('pager').hidden=false}
+  drawTools();
+}
+const comfort=load('comfort',{size:18,font:'Literata, serif',leading:1.7,measure:680});
+function applyComfort(){
+  const s=$('textbody').style;
+  s.setProperty('--size',comfort.size+'px');s.setProperty('--leading',comfort.leading);s.setProperty('--measure',comfort.measure+'px');s.fontFamily=comfort.font;
+  save('comfort',comfort);
+}
+let parts=[];
+async function textMode(){
+  const s=session,body=$('textbody');
+  s.mode='text';textview.hidden=false;body.innerHTML='<p>Loading the text…</p>';tools.innerHTML='';
+  try{
+    const meta=await (await fetch('https://archive.org/metadata/'+encodeURIComponent(s.ia))).json();
+    const file=meta.files?.find(f=>f.name.endsWith('_djvu.txt'));
+    if(!file)throw 0;
+    const path=encodeURIComponent(s.ia)+'/'+encodeURIComponent(file.name);
+    let res;
+    for(const base of ['https://archive.org/cors/','https://archive.org/download/']){
+      try{res=await fetch(base+path);if(res.ok)break}catch{res=null}
+    }
+    if(!res?.ok)throw 0;
+    const paras=(await res.text()).split(/\n\s*\n/).map(p=>p.replace(/-\n/g,'').replace(/\s+/g,' ').trim()).filter(Boolean);
+    if(session!==s)return;
+    parts=[[]];let size=0;
+    for(const p of paras){if(size>4000){parts.push([]);size=0}parts.at(-1).push(p);size+=p.length}
+    applyComfort();
+    textPage(Math.min(data.progress[s.ia]?.textAt||0,parts.length-1));
+  }catch{
+    if(session!==s)return;
+    body.innerHTML='<p>Text view is not available for this book, so it has to be read as pages.</p>';
+    body.append(button('Back to page view',backToPages));
+  }
+}
+function backToPages(){
+  const s=session;
+  if(data.progress[s.ia])data.progress[s.ia].mode='scan';
+  current=s.book;read(s.ia,s.title,s.language);
+}
+function textPage(at){
+  speechSynthesis?.cancel();speaking=false;
+  const quotes=Object.values(data.notes).filter(n=>!n.del&&n.ia===session.ia&&n.mode==='text'&&n.page===at&&n.quote).map(n=>n.quote.replace(/\s+/g,' '));
+  const body=$('textbody');body.innerHTML='';
+  for(const p of parts[at]){
+    let html=esc(p);
+    for(const q of quotes)html=html.replace(esc(q),m=>'<mark>'+m+'</mark>');
+    body.append(h('p','',html));
+  }
+  const nav=h('div','row'),prev=button('Previous',()=>textPage(at-1)),next=button('Next',()=>textPage(at+1));
+  prev.disabled=!at;next.disabled=at===parts.length-1;
+  nav.append(prev,h('span','soft',`Part ${at+1} of ${parts.length}`),next);body.append(nav);
+  textview.scrollTop=0;track(at,parts.length,'text');
+}
+function textTools(){
+  const choose=(label,key,options)=>{
+    const s=h('select');s.setAttribute('aria-label',label);
+    s.innerHTML=options.map(([v,t])=>`<option value="${esc(v)}">${t}</option>`).join('');
+    s.value=comfort[key];s.onchange=()=>{comfort[key]=s.value;applyComfort()};tools.append(s);
+  };
+  choose('Font size','size',[[15,'Small text'],[18,'Medium text'],[22,'Large text'],[27,'Huge text']]);
+  choose('Font','font',[['Literata, serif','Literata'],['Georgia, serif','Georgia'],['Arial, sans-serif','Arial'],['monospace','Monospace']]);
+  choose('Line spacing','leading',[[1.4,'Tight lines'],[1.7,'Normal lines'],[2.1,'Wide lines']]);
+  choose('Margins and width','measure',[[520,'Narrow'],[680,'Medium width'],[900,'Wide']]);
+  if('speechSynthesis' in window)tools.append(button(speaking?'Stop listening':'Listen',listen));
+  tools.append(button('Page view',backToPages));
+}
+function listen(){
+  speechSynthesis.cancel();
+  if(speaking){speaking=false;$('textbody').querySelectorAll('.speaking').forEach(x=>x.classList.remove('speaking'));return drawTools()}
+  speaking=true;
+  const ps=[...$('textbody').querySelectorAll('p')];
+  ps.forEach((p,i)=>{
+    const u=new SpeechSynthesisUtterance(p.textContent);
+    u.onstart=()=>{ps.forEach(x=>x.classList.remove('speaking'));p.classList.add('speaking');p.scrollIntoView({block:'nearest'})};
+    if(i===ps.length-1)u.onend=()=>{speaking=false;p.classList.remove('speaking');drawTools()};
+    speechSynthesis.speak(u);
+  });
+  drawTools();
+}
+// Count reading time only while a book is open, the tab is visible and the reader was used recently
+let lastUse=Date.now();
+for(const ev of ['pointerdown','keydown','wheel','touchstart','scroll'])addEventListener(ev,()=>lastUse=Date.now(),{capture:true,passive:true});
+setInterval(()=>{
+  if($('reader').hidden||document.hidden||(!speaking&&$('frame').hidden&&Date.now()-lastUse>180000))return;
+  const d=day();data.time[d]={v:(data.time[d]?.v||0)+15,ts:Date.now()};save('reading',data);
+},15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&user)pushData()});
+$('close').addEventListener('click',()=>{if(session){session=null;keep();if(tab==='home'||tab==='stats')show()}});
+addEventListener('keydown',e=>{
+  if($('reader').hidden||box.open||!session||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if(e.key==='b'&&$('frame').hidden)toggleMark();
+  if(session.mode==='text'){if(e.key==='ArrowLeft'&&session.page)textPage(session.page-1);if(e.key==='ArrowRight'&&session.page<parts.length-1)textPage(session.page+1)}
+});
+
+apply();drawTabs();show();translate($('app'));watch.observe($('end'));
 </script>
 </body>
 </html>
