@@ -85,6 +85,63 @@ mark{background:#ffd966;color:#222}
 #zoomview{flex:1;min-height:0;overflow:auto;text-align:center}
 #zoomview img{max-width:none}
 #reader .row select,#reader .row button{padding:4px 11px}
+/* Library layout: sidebar, content, right rail */
+#app{display:grid!important;grid-template-columns:230px minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+#side,#app>#content{min-width:0}
+#side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;background:color-mix(in srgb,var(--panel) 95%,transparent);border:1px solid var(--line);border-radius:20px;padding:16px}
+#side h1{font-size:1.35rem;margin:0 0 4px;line-height:1.3}
+#app #side h1,#app #side p,#app #topbar .row>.soft,#app .box *,#app .tile *,#app .quote *,#app .sheet *,#app #status{text-shadow:none}
+#side #tabs{flex-direction:column;align-items:stretch;margin:14px 0}
+#side #tabs button{text-align:left;border-color:transparent;background:transparent;border-radius:12px}
+#side #tabs button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+#content>header,#content>main{max-width:1180px;padding:0;margin:0 auto}
+#topbar{background:color-mix(in srgb,var(--panel) 95%,transparent);border:1px solid var(--line);border-radius:20px;padding:10px 14px;margin-bottom:14px}
+#topbar .row{margin:4px 0}
+#quick{flex:1;min-width:200px}
+#filters,#status:not(:empty){background:color-mix(in srgb,var(--panel) 95%,transparent);border-radius:16px;padding:4px 14px}
+#dash{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}
+#dash>*{min-width:0}
+#dash .box{margin:0 0 14px}
+.quote{display:flex;gap:16px;align-items:center}
+.quote b{font-size:5rem;line-height:.8;height:48px;color:var(--accent)}
+.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--accent);flex:none}
+.strip{display:flex;gap:14px;overflow-x:auto;padding:4px 0 8px}
+.strip>.tile{width:120px;flex:none}
+#panel .grid .tile{max-width:150px}
+#list{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px 14px;align-items:start}
+#list:not(:empty){background:color-mix(in srgb,var(--panel) 95%,transparent);border-radius:20px;padding:16px;margin-top:12px}
+#app .tile{display:block;padding:0;border:0;min-width:0;font-size:.85rem;line-height:1.35}
+.tile strong,.tile span{display:block}
+.tile strong{margin-top:6px}
+.cv{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;width:100%;aspect-ratio:2/3;border-radius:6px 12px 12px 6px;padding:10px;text-align:center;color:#fff;font-size:.85rem;line-height:1.3;box-shadow:inset 6px 0 #0003,0 6px 14px #0003}
+.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+button.plain{display:block;width:100%;padding:0;border:0;background:none;border-radius:12px;text-align:left}
+.stars{color:#c98212;letter-spacing:2px}
+.writers{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
+.writers button{flex:none;width:130px;height:170px;border-radius:24px 24px 14px 14px;padding:0;overflow:hidden;position:relative;background:var(--accent);color:#fff}
+.writers img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.writers span{position:absolute;inset:auto 0 0;background:#000a;padding:6px;font-size:.8rem}
+#detail{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
+.hero{display:grid;grid-template-columns:180px minmax(0,1fr);gap:20px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 10px;margin:0 6px 6px 0;font-size:.8rem}
+#app button.plain.related{display:grid;grid-template-columns:60px minmax(0,1fr);gap:10px;margin:10px 0;text-align:left;font-size:.85rem}
+#app .related .cv{font-size:.5rem;padding:3px}
+/* Journal page: grid paper */
+.sheet,dialog.paper{background-color:#fffdf8;background-image:linear-gradient(#eee7da 1px,transparent 1px),linear-gradient(90deg,#eee7da 1px,transparent 1px);background-size:24px 24px;color:#4a3a28;border:1px solid #cdb99c;border-radius:16px;padding:20px;margin:0 0 14px}
+.sheet h2,.sheet h3,dialog.paper h2,dialog.paper label{font-family:Caveat,cursive;color:#7a5b3a}
+.sheet h2,dialog.paper h2{font-size:2.2rem;margin:0}
+.sheet h3,dialog.paper label{font-size:1.4rem;border-bottom:2px solid #cdb99c;margin:14px 0 4px}
+.sheet .hero{grid-template-columns:110px minmax(0,1fr)}
+dialog.paper textarea,dialog.paper input,dialog.paper button{background:#fffdf8;color:#4a3a28;border-color:#cdb99c}
+dialog.paper .stars button{border:0;background:none;font-size:1.6rem;color:#c98212;padding:0 3px}
+@media(max-width:900px){
+  #app{grid-template-columns:minmax(0,1fr);padding:10px}
+  #side{position:static;max-height:none}
+  #side #tabs{flex-direction:row;flex-wrap:nowrap;overflow-x:auto}
+  #side #tabs button{flex:none}
+  #dash,#detail{grid-template-columns:minmax(0,1fr)}
+  .hero{grid-template-columns:110px minmax(0,1fr);gap:12px}
+}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -934,6 +991,261 @@ addEventListener('keydown',e=>{
   if(e.key==='b'&&$('frame').hidden)toggleMark();
   if(session.mode==='text'){if(e.key==='ArrowLeft'&&session.page)textPage(session.page-1);if(e.key==='ArrowRight'&&session.page<parts.length-1)textPage(session.page+1)}
 });
+
+// ---------- Library layout ----------
+{const {home:a,browse:c,...rest}=TABS;for(const k in TABS)delete TABS[k];Object.assign(TABS,{home:a,browse:c,free:'Free modern reads'},rest)}
+Object.assign(BN,{'Free modern reads':'বিনামূল্যে আধুনিক বই','Reading now':'এখন পড়ছেন','Popular writers':'জনপ্রিয় লেখক','Recently finished':'সম্প্রতি শেষ করা','Your reading':'আপনার পড়া','From your highlights':'আপনার হাইলাইট','Back':'ফিরে যান','Summary':'সারসংক্ষেপ','Related books':'সম্পর্কিত বই','My review':'আমার রিভিউ'});
+const side=h('aside'),content=h('div'),topbar=h('div');side.id='side';content.id='content';topbar.id='topbar';
+const header=$('app').querySelector('header'),main=$('app').querySelector('main');
+side.append(header.querySelector('h1'),header.querySelector('p'),$('tabs'));
+const quickRow=h('form','row'),quick=h('input');quick.type='search';quick.id='quick';quick.placeholder='Search books…';quick.setAttribute('aria-label','Search books');
+quickRow.append(quick);quickRow.onsubmit=e=>{e.preventDefault();if(!quick.value.trim())return;tab='browse';drawTabs();$('q').value=quick.value;$('search').requestSubmit()};
+topbar.append(quickRow,...header.querySelectorAll('.row'));header.append(topbar);
+content.append(header,main);$('app').append(side,content);
+document.head.append(Object.assign(h('link'),{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap'}));
+
+// ---------- Covers: real ones from Open Library, a designed one when none exists ----------
+const covers=load('covers',{});
+const hue=s=>[...s].reduce((t,c)=>(t*31+c.charCodeAt(0))%360,7);
+const coverWatch=new IntersectionObserver(es=>es.forEach(async e=>{
+  if(!e.isIntersecting)return;
+  coverWatch.unobserve(e.target);
+  const el=e.target,b=el.book;
+  let id=covers[b.key];
+  if(id===undefined){
+    try{
+      const q={title:b.title,limit:5,fields:'cover_i'};
+      if(b.author&&!['Traditional','Unknown writer'].includes(b.author))q.author=b.author;
+      const r=await fetch(API+'/search.json?'+new URLSearchParams(q));
+      if(!r.ok)return;
+      id=(await r.json()).docs.find(d=>d.cover_i)?.cover_i||0;
+      covers[b.key]=id;save('covers',covers);
+    }catch{return}
+  }
+  if(id)addImage(el,id);
+}),{rootMargin:'300px'});
+function addImage(el,id){
+  const img=new Image();img.alt='';img.loading='lazy';img.onerror=()=>img.remove();
+  img.src=`https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false`;el.append(img);
+}
+function cover(b){
+  const el=h('div','cv',esc(b.title)+'<br>'+esc(b.author||''));el.book=b;
+  el.style.background=`linear-gradient(150deg,hsl(${hue(b.title)} 45% 40%),hsl(${(hue(b.title)+50)%360} 50% 24%))`;
+  if(b.cover)addImage(el,b.cover);else if(!b.noLookup)coverWatch.observe(el);
+  return el;
+}
+const stars=n=>n?`<span class="stars">${'★'.repeat(n)}${'☆'.repeat(5-n)}</span>`:'';
+const progressOf=key=>Object.values(data.progress).filter(p=>p.book?.key===key).sort((a,b)=>b.ts-a.ts)[0];
+function tile(b,onClick){
+  const el=h('article','tile');el.book=b;
+  const go=h('button','plain');go.type='button';go.append(cover(b),h('strong','',esc(b.title)),h('span','soft',esc(b.author)));
+  go.onclick=onClick||(()=>openBook(b));el.append(go);
+  const p=progressOf(b.key);
+  if(p)el.append(h('div','bar',`<i style="width:${Math.round((p.page+1)/p.total*100)}%"></i>`));
+  el.insertAdjacentHTML('beforeend',stars(data.journal[b.key]?.rating));
+  return el;
+}
+card=function(b){
+  if(!b.genre&&genre&&genre!=='famous classics'&&tab==='browse')b.genre=genre;
+  $('list').append(tile(b));
+};
+function strip(books){const s=h('div','strip');books.forEach(b=>s.append(tile(b)));return s}
+const section=(title,...nodes)=>{const s=h('section','box',`<h2>${esc(title)}</h2>`);s.append(...nodes);return s};
+
+// ---------- Free modern books, linked to where their makers publish them ----------
+const FREE=[
+  ['Little Brother','Cory Doctorow',2008,'https://www.gutenberg.org/ebooks/30142','New York Times bestseller about teenagers and surveillance. Creative Commons.'],
+  ['Down and Out in the Magic Kingdom','Cory Doctorow',2003,'https://craphound.com/down/','His first novel, released under a Creative Commons licence.'],
+  ['Blindsight','Peter Watts',2006,'https://www.rifters.com/blindsight/BS_main.htm','Hard science fiction about first contact. Creative Commons.'],
+  ['Accelerando','Charles Stross',2005,'https://www.antipope.org/charlie/blog-static/fiction/online-fiction-by-charles-stro.html','A family living through runaway technology. Free on the author\'s site.'],
+  ['The Wandering Inn','pirateaba',2016,'https://wanderinginn.com/','Very popular fantasy web serial. Free online; supporters can read new chapters early.'],
+  ['Worm','Wildbow',2011,'https://parahumans.wordpress.com/','A hit superhero web serial, free on the author\'s site.'],
+  ['Mother of Learning','nobody103',2011,'https://www.royalroad.com/fiction/21220/mother-of-learning','Time-loop fantasy, free on Royal Road.'],
+  ['Pepper&Carrot','David Revoy',2014,'https://www.peppercarrot.com/','A free, open-licensed fantasy webcomic.',true],
+  ['Manga Million','Shueisha',2026,'https://mangamillion.shueisha.co.jp/','Official free manga, about 400 titles, until the end of December 2027.',true]
+].map(([title,author,year,url,about,noLookup])=>({key:'free:'+title,title,author,year,url,about,noLookup,local:true,free:true,genre:noLookup?'comics':'modern fiction'}));
+const PARTLY=[['MANGA Plus','https://mangaplus.shueisha.co.jp/'],['WEBTOON','https://www.webtoons.com/'],['Wattpad','https://www.wattpad.com/stories']];
+function freePage(){
+  const grid=h('div','grid');
+  for(const b of FREE){const box=h('div','box');box.append(tile(b),h('p','soft',b.year+' · '+esc(b.about)));grid.append(box)}
+  const more=h('div','row');
+  for(const [name,url] of PARTLY)more.append(Object.assign(h('a','tag',name),{href:url,target:'_blank',rel:'noopener'}));
+  $('panel').append(section('Free modern reads',h('p','soft','Each one opens on the site where its author or publisher shares it.'),grid),
+    section('Partly free platforms',h('p','soft','These have many free chapters, but some cost money.'),more));
+}
+
+// ---------- Book page ----------
+let viewing=null,cameFrom='home';
+function openBook(b){
+  if(tab!=='book')cameFrom=tab;
+  viewing=b;tab='book';drawTabs();show();scrollTo(0,0);
+}
+about=b=>{if(box.open)box.close();openBook(b)};
+function bookPage(){
+  const b=viewing,page_=h('div'),aside=h('aside','box','<h2>Related books</h2>'),wrap=h('div');wrap.id='detail';
+  const top=h('section','box hero'),info=h('div');
+  info.append(h('h2','',esc(b.title)),h('p','',[b.genre,b.year&&(b.year<0?-b.year+' BC':b.year)].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')),h('p','soft',esc(b.author)));
+  const summary=h('p','',esc(b.about||'Loading description…'));
+  info.append(h('h3','','Summary'),summary);
+  const row=h('div','row'),vols=h('div','vols row');
+  if(b.url){
+    const a=Object.assign(h('a','tag','Read free'),{href:b.url,target:'_blank',rel:'noopener'});row.append(a);
+  }else{
+    const read_=button('Read free',()=>open_(b,read_));
+    const vol=button('Find volumes',()=>volumes(b,info));vol.className='vol';row.append(read_,vol);
+  }
+  const sel=h('select');sel.setAttribute('aria-label','Shelf');
+  sel.innerHTML='<option value="">Add to shelf</option>'+Object.entries(SHELVES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  sel.value=shelves[b.key]?.shelf||'';
+  sel.onchange=()=>{
+    if(sel.value==='read')data.finished[b.key]={d:day(),ts:Date.now()};
+    else if(data.finished[b.key])data.finished[b.key]={d:'',ts:Date.now()};
+    sel.value?shelves[b.key]={...b,shelf:sel.value}:delete shelves[b.key];
+    save('shelves',shelves);keep();push(b.key);drawTabs();
+  };
+  row.append(sel,button('Write in journal',()=>journal(b)));
+  info.append(row,vols);top.append(cover(b),info);
+  const mine=data.journal[b.key];
+  const review=section('My review');
+  review.insertAdjacentHTML('beforeend',mine?.review||mine?.rating?`${stars(mine.rating)}<p style="white-space:pre-wrap">${esc(mine.review)}</p>`:'<p class="soft">You have not reviewed this book yet.</p>');
+  page_.append(button('Back',()=>{tab=cameFrom;drawTabs();show()}),top,review);
+  wrap.append(page_,aside);$('panel').append(wrap);
+  fillBook(b,summary,page_,aside);
+  if(b.multi&&!b.url)volumes(b,info);
+}
+async function fillBook(b,summary,into,aside){
+  const json=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+  const wiki=t=>json('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(t));
+  const stays=()=>viewing===b&&into.isConnected;
+  const known=BOOKS.concat(FREE).filter(x=>x.key!==b.key&&(x.author===b.author||x.genre===b.genre)).slice(0,5);
+  const addRelated=x=>{
+    const r=h('button','plain related');r.type='button';r.append(cover(x),h('span','',`<strong>${esc(x.title)}</strong><br><span class="soft">${esc(x.author)}</span>`));
+    r.onclick=()=>openBook(x);aside.append(r);
+  };
+  known.forEach(addRelated);
+  if(!b.about&&!b.local&&b.key.startsWith('/'))get(b.key).then(w=>summary.textContent=text(w.description)||'No description is available for this book yet.');
+  else if(!b.about)summary.textContent='No description is available for this book yet.';
+  const add=(title,html)=>{const s=section(title);s.insertAdjacentHTML('beforeend','<p>'+html+'</p>');into.append(s)};
+  const source=p=>p.content_urls?.desktop?.page?` <a target="_blank" rel="noopener" href="${esc(p.content_urls.desktop.page)}">Wikipedia</a>`:'';
+  const person=!['Traditional','Unknown writer','Shueisha'].includes(b.author);
+  const [search,story,writerPage]=await Promise.all([
+    json(API+'/search.json?'+new URLSearchParams({title:b.title,...(person?{author:b.author}:{}),limit:1,fields:'edition_count,language,first_publish_year'})),
+    wiki(b.title),person?wiki(b.author):null]);
+  if(!stays())return;
+  if(writerPage?.extract)add('About the author',esc(writerPage.extract)+source(writerPage));
+  else if(b.bio)add('About the author',esc(b.bio));
+  if(story?.extract&&story.type==='standard')add('Background',esc(story.extract)+source(story));
+  const doc=search?.docs?.[0];
+  if(doc){
+    const names={eng:'English',ben:'Bengali',fre:'French',ger:'German',spa:'Spanish',ita:'Italian',rus:'Russian',hin:'Hindi',ara:'Arabic',chi:'Chinese',jpn:'Japanese',urd:'Urdu'};
+    const langs=(doc.language||[]).map(c=>names[c]).filter(Boolean);
+    add('Facts',[doc.edition_count&&doc.edition_count+' editions listed on Open Library',doc.first_publish_year&&'Earliest listed year: '+doc.first_publish_year,langs.length&&'Editions in: '+langs.join(', ')].filter(Boolean).join('<br>')||'No extra facts are listed.');
+  }
+}
+
+// ---------- Journal pages ----------
+journal=function(b){
+  const add=open__(b.title);box.className='wide paper';
+  const old=data.journal[b.key]||{},inputs={};let rating=old.rating||0;
+  add(h('p','',esc(b.author)));
+  const rate=h('div','stars');
+  const drawStars=()=>{rate.innerHTML='';for(let i=1;i<=5;i++){const s=button(i<=rating?'★':'☆',()=>{rating=rating===i?0:i;drawStars()});s.setAttribute('aria-label',i+' stars');rate.append(s)}};
+  drawStars();add(rate);
+  const dates=h('div','row');
+  for(const [k,label,type] of [['start','Start date','date'],['end','End date','date'],['pages','Pages','number']]){
+    const l=h('label','',label+' '),i=h('input');i.type=type;i.value=old[k]||'';inputs[k]=i;l.append(i);dates.append(l);
+  }
+  add(dates);
+  for(const [k,label] of FIELDS){const l=h('label','',label),t=h('textarea');t.value=old[k]||'';inputs[k]=t;l.append(t);add(l)}
+  const row=h('div','row'),msg=h('span','','');
+  row.append(button('Save',()=>{
+    data.journal[b.key]={title:b.title,author:b.author,book:b,rating,ts:Date.now(),...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]))};
+    keep();msg.textContent='Saved.';if(tab==='journal'||tab==='book')show();
+  }),msg);add(row);
+};
+FIELDS.splice(0,FIELDS.length,['summary','Summary'],['review','Thoughts and review'],['passages','Favourite quotes'],['learned','What I learned'],['reflection','Personal reflections']);
+box.addEventListener('close',()=>box.className='wide');
+journalPage=function(){
+  const panel=$('panel');
+  const entries=Object.values(data.journal).filter(e=>e.rating||e.start||FIELDS.some(([k])=>e[k])).sort((a,b)=>b.ts-a.ts);
+  const notes=Object.entries(data.notes).filter(([,n])=>!n.del).sort((a,b)=>b[1].ts-a[1].ts);
+  if(!entries.length&&!notes.length)panel.append(h('section','sheet','<h2>Book review</h2><p>Nothing here yet. Open any book and press “Write in journal”.</p>'));
+  for(const e of entries){
+    const s=h('section','sheet'),top=h('div','hero'),info=h('div');
+    info.innerHTML=`<h2>${esc(e.title)}</h2><p>${esc(e.author)}</p><p>${stars(e.rating)}</p><p>${[e.start&&'Start date: '+esc(e.start),e.end&&'End date: '+esc(e.end),e.pages&&'Pages: '+esc(e.pages)].filter(Boolean).join('<br>')}</p>`;
+    top.append(cover(e.book),info);s.append(top);
+    s.insertAdjacentHTML('beforeend',FIELDS.filter(([k])=>e[k]).map(([k,l])=>`<h3>${l}</h3><p style="white-space:pre-wrap">${esc(e[k])}</p>`).join(''));
+    s.append(button('Edit',()=>journal(e.book)));panel.append(s);
+  }
+  if(notes.length){
+    const s=h('section','sheet','<h2>Highlights and notes</h2>');
+    for(const [id,n] of notes){
+      s.insertAdjacentHTML('beforeend',`<h3>${esc(n.title)} · ${n.mode==='text'?'part':'page'} ${n.page+1}</h3>${n.quote?`<p><mark>${esc(n.quote)}</mark></p>`:''}<p style="white-space:pre-wrap">${esc(n.note)}</p>`);
+      s.append(button('Delete',()=>{data.notes[id]={del:true,ts:Date.now()};keep();show()}));
+    }
+    panel.append(s);
+  }
+};
+
+// ---------- Home ----------
+const QUOTES=[['Jane Austen','I declare after all there is no enjoyment like reading!','Pride and Prejudice'],['Charlotte Brontë','I am no bird; and no net ensnares me.','Jane Eyre'],['Charles Dickens','It was the best of times, it was the worst of times.','A Tale of Two Cities'],['Emily Brontë','Whatever our souls are made of, his and mine are the same.','Wuthering Heights'],['Henry David Thoreau','I went to the woods because I wished to live deliberately.','Walden']];
+const faces={};
+async function face(name,into,className){
+  faces[name]??=fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(name)).then(r=>r.ok?r.json():{}).then(j=>j.thumbnail?.source).catch(()=>null);
+  const src=await faces[name];
+  if(src){const i=new Image();i.alt='';i.className=className||'';i.src=src;into.querySelector('.avatar')?.replaceWith(i)||into.prepend(i)}
+}
+function byWriter(name){
+  tab='browse';writer=name;genre='';$('q').value='';
+  $('genres').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',false));
+  $('writers').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.textContent===name));
+  drawTabs();show();
+}
+home=function(){
+  const dash=h('div'),mainCol=h('div'),rail=h('aside');dash.id='dash';
+  const n=Math.floor(new Date(day()+'T00:00:00Z')/864e5),[who,line,from]=QUOTES[n%QUOTES.length];
+  const quote=h('section','box quote',`<b>”</b><div class="avatar"></div><div><strong>${who}</strong><p><em>${esc(line)}</em></p><p class="soft">${from}</p></div>`);
+  face(who,quote,'avatar');mainCol.append(quote);
+  const recent=Object.entries(data.progress).filter(([,p])=>p.book).sort((a,b)=>b[1].ts-a[1].ts).slice(0,8);
+  const now=h('div','strip');
+  for(const [ia,p] of recent)now.append(tile(p.book,()=>{current=p.book;read(ia,p.title,p.language)}));
+  for(const b of Object.values(shelves).filter(b=>b.shelf==='reading'&&!progressOf(b.key)))now.append(tile(b));
+  mainCol.append(section('Reading now',now.children.length?now:h('p','soft','Open a book and your place will be saved here.')));
+  mainCol.append(section('Free modern reads',strip(FREE.slice(0,7)),button('See all',()=>{tab='free';drawTabs();show()})));
+  const writers=h('div','writers');
+  for(const name of ['Jane Austen','Rabindranath Tagore','Charles Dickens','Leo Tolstoy','Mark Twain','Virginia Woolf','Arthur Conan Doyle']){
+    const w=button('',()=>byWriter(name));w.append(h('span','',name));face(name,w);writers.append(w);
+  }
+  mainCol.append(section('Popular writers',writers));
+  const finished=Object.values(shelves).filter(b=>b.shelf==='read');
+  if(finished.length)mainCol.append(section('Recently finished',strip(finished.slice(-8).reverse())));
+  const moods=h('div','row');
+  for(const [name,titles] of Object.entries(MOODS))moods.append(button(name,()=>titles?showBooks(name,pick_(titles)):discoverNew()));
+  mainCol.append(section('Discover by mood',moods));
+  const cols=h('div','row');
+  for(const [name,titles] of Object.entries(COLLECTIONS))cols.append(button(name,()=>showBooks(name,pick_(titles))));
+  mainCol.append(section('Collections',cols));
+  const featured=BOOKS[n%BOOKS.length];
+  const daily=section('Today\'s discovery',tile(featured),h('p','',esc(featured.about)),h('h3','','Literary fact'),h('p','soft',FACTS[n%FACTS.length]));
+  daily.querySelector('.tile').style.maxWidth='130px';
+  const year=day().slice(0,4),done=Object.entries(data.finished).filter(([k,f])=>f.d.startsWith(year)&&shelves[k]?.shelf==='read').length;
+  const total=Object.values(data.time).reduce((t,x)=>t+x.v,0);
+  const mine=section('Your reading',h('p','',`<span class="big">${done}</span> books finished in ${year}<br><span class="big">${hours(total)}</span> read in all`));
+  const genres=Object.entries(data.genres).sort((a,b)=>b[1].v-a[1].v).slice(0,4);
+  for(const [g,x] of genres)mine.append(h('p','soft',esc(g)),h('div','bar',`<i style="width:${x.v/genres[0][1].v*100}%"></i>`));
+  const marks=Object.values(data.notes).filter(x=>!x.del&&(x.quote||x.note)).sort((a,b)=>b.ts-a.ts).slice(0,3);
+  const lights=section('From your highlights',...(marks.length?marks.map(x=>h('p','',`<em>${esc(x.quote||x.note)}</em><br><span class="soft">${esc(x.title)}</span>`)):[h('p','soft','Add a note while reading and it will show here.')]));
+  rail.append(mine,daily,lights);
+  dash.append(mainCol,rail);$('panel').append(dash);
+};
+const showOld=show;
+show=function(){
+  if(tab==='book'||tab==='free'){
+    run++;busy=false;done=true;$('panel').innerHTML='';$('list').innerHTML='';$('status').textContent='';$('filters').hidden=true;
+    return tab==='book'?bookPage():freePage();
+  }
+  return showOld();
+};
 
 apply();drawTabs();show();translate($('app'));watch.observe($('end'));
 </script>
